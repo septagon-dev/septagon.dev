@@ -88,6 +88,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--azure); outline
 .no-gl #iris { display: none; }
 /* a still iris belongs to the hero, and scrolls away with it */
 .still #iris, .iris-fallback { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: 100vh; }
+.still #iris { -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }
 .no-gl .iris-fallback { display: flex; }
 @media (max-width: 900px), (max-aspect-ratio: 1/1) { .iris-fallback { align-items: flex-start; justify-content: center; padding: 12vh 0 0; }
   .iris-fallback svg { width: min(62vw, 320px); } }
@@ -111,7 +112,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--azure); outline
 .nav .pill:hover { color: var(--abyss); background: var(--frost); }
 @media (max-width: 900px) { .nav a:not(.pill) { display: none; } }
 /* the narrowest phones: the mark alone; the name stays for screen readers */
-@media (max-width: 360px) { .brand .name-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+@media (max-width: 374px) { .brand .name-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
 
 /* type */
 .eyebrow { font: 500 .78rem/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--azure); }
@@ -130,7 +131,7 @@ section { position: relative; z-index: 1; padding-block: clamp(5rem, 14vh, 9.5re
 .hero { min-height: min(92vh, 900px); display: flex; align-items: center; padding-block: clamp(3rem, 8vh, 6rem) clamp(6rem, 14vh, 9rem); }
 .hero > .wrap { flex: 1; min-width: 0; }
 .hero .rail { gap: 28px; max-width: 700px; }
-@media (max-width: 900px), (max-aspect-ratio: 1/1) { .hero { align-items: flex-end; min-height: 0; padding-top: min(54vh, 760px); } }
+@media (max-width: 900px), (max-aspect-ratio: 1/1) { .hero { align-items: flex-end; min-height: 0; padding-top: 54vh; } }
 .actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 6px; }
 .btn { display: inline-flex; align-items: center; gap: 10px; padding: 15px 24px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 1rem; transition: transform .25s, background .25s, box-shadow .25s; }
 .btn.primary { background: var(--mist); color: var(--abyss); }
@@ -497,23 +498,24 @@ workflow  <span class="s">-&gt;</span> renderer pack</pre>
   function resize() {
     if (!innerWidth || !innerHeight) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5) * scale;
-    canvas.width = Math.max(1, Math.round(innerWidth * dpr)); canvas.height = Math.max(1, Math.round(innerHeight * dpr));
+    const cw = canvas.clientWidth || innerWidth, ch = canvas.clientHeight || innerHeight;
+    canvas.width = Math.max(1, Math.round(cw * dpr)); canvas.height = Math.max(1, Math.round(ch * dpr));
     gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform2f(U.uRes, canvas.width, canvas.height);
     railRight = rail.getBoundingClientRect().right;
   }
   // It opens through the hero, stays wide and dim behind the middle sections, and closes again around the final
   // call to action. On a wide screen it sits in the space to the right of the hero's text, sized to fit it.
   function target(still) {
-    const vw = document.documentElement.clientWidth || innerWidth, vh = innerHeight;
+    const vw = canvas.clientWidth || document.documentElement.clientWidth || innerWidth, vh = canvas.clientHeight || innerHeight;
     if (!vw || !vh) return null;
     const aspect = vw / vh, narrow = stackQuery.matches;
     const avail = Math.max(0, vw - railRight - 24) / vh;           // free width beside the text, in shader units
     const zb = narrow ? Math.min(0.62, aspect) : clamp(avail / 0.82, 0.25, 1);   // narrow: below the header, above the text
     const heroC = narrow ? [0, 0.21] : [(railRight + 12 + (avail * vh) / 2 - vw / 2) / vh, 0];
     if (still) return { open: 0.3, zoom: zb, fade: 0.8, cx: heroC[0], cy: heroC[1] };
-    const max = Math.max(1, document.documentElement.scrollHeight - vh), y = scrollY;
-    const h = ease(clamp(y / (vh * 1.1), 0, 1));
-    const end = ease(clamp(1 - (max - y) / (vh * 0.95), 0, 1));
+    const sh = innerHeight, max = Math.max(1, document.documentElement.scrollHeight - sh), y = scrollY;
+    const h = ease(clamp(y / (sh * 1.1), 0, 1));
+    const end = ease(clamp(1 - (max - y) / (sh * 0.95), 0, 1));
     const midC = narrow ? [0, 0] : [Math.min(aspect * 0.5 - 0.2, 0.62), 0];
     let open = mix(0.05, 0.84, h), zoom = mix(zb, zb * 2.5, h), fade = mix(1, 0.24, h);
     let cx = mix(heroC[0], midC[0], h), cy = mix(heroC[1], midC[1], h);
@@ -553,13 +555,14 @@ workflow  <span class="s">-&gt;</span> renderer pack</pre>
   function still() { resize(); const tg = target(true); if (tg) cur = tg; mouse[0] = mouse[1] = 0; readout(cur.open); draw(12); }
 
   const t0 = performance.now();
-  let running = false, last = t0, winStart = t0, winFrames = 0, winTime = 0;
+  let running = false, last = t0, winStart = t0, winFrames = 0, winTime = 0, prevLong = false;
   function frame(now) {
     if (paused || document.hidden || lost) { running = false; return; }
     const dt = now - last; last = now;
     // Keep it smooth on slower GPUs: over each second, if frames averaged more than 40 ms, drop the resolution.
     // A browser capped at 30 fps (33 ms) is left alone.
-    if (dt > 250) { winStart = now; winFrames = 0; winTime = 0; } else { winFrames++; winTime += dt; }
+    if (dt > 250 && !prevLong) { winStart = now; winFrames = 0; winTime = 0; } else { winFrames++; winTime += dt; }
+    prevLong = dt > 250;
     if (now - winStart > 1000) {
       if (!fixedScale && winTime / winFrames > 40 && scale > 0.45) { scale *= 0.8; resize(); }
       winStart = now; winFrames = 0; winTime = 0;
@@ -580,7 +583,7 @@ workflow  <span class="s">-&gt;</span> renderer pack</pre>
     document.documentElement.classList.toggle("still", p);
     motionBtn.setAttribute("aria-label", p ? "Play the iris's motion" : "Pause the iris's motion");
     if (remember) { stored = p ? "paused" : "playing"; try { localStorage.setItem("septagon-motion", stored); } catch {} }
-    if (p) still(); else start();
+    if (p) still(); else { const tg = target(false); if (tg) cur = tg; start(); }
   }
   motionBtn.addEventListener("click", () => setPaused(!paused, true));
   reduceQuery.addEventListener?.("change", e => { if (!stored) setPaused(e.matches, false); });
