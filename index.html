@@ -108,6 +108,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--azure); outline
 .nav .pill { color: var(--abyss); background: var(--mist); padding: 9px 16px; border-radius: 999px; font-weight: 600; }
 .nav .pill:hover { color: var(--abyss); background: var(--frost); }
 @media (max-width: 900px) { .nav a:not(.pill) { display: none; } }
+/* the narrowest phones: the mark alone; the name stays for screen readers */
+@media (max-width: 360px) { .brand .name-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
 
 /* type */
 .eyebrow { font: 500 .78rem/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--azure); }
@@ -171,7 +173,7 @@ h2.name { font-weight: 700; font-size: clamp(2.6rem, 6vw, 5rem); line-height: .9
 .principle { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .principle p { color: var(--muted); }
 
-.cta { text-align: center; padding-block: clamp(8rem, 24vh, 14rem); }
+.cta { text-align: center; padding-block: clamp(8rem, 24vh, 14rem); overflow: hidden; }   /* clips the glow behind the text */
 .cta .rail { margin: 0 auto; justify-items: center; max-width: 760px; position: relative; isolation: isolate; }
 .cta .rail::before { content: ""; position: absolute; inset: -70px -110px; z-index: -1; pointer-events: none;
   background: radial-gradient(closest-side, rgba(4, 8, 26, .86), rgba(4, 8, 26, .6) 55%, rgba(4, 8, 26, 0)); }
@@ -213,7 +215,7 @@ footer a:hover { color: var(--frost); }
 
 <header class="bar" id="bar">
   <div class="wrap">
-    <a class="brand" href="#"><svg viewBox="-50 -50 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><polygon points="0.00,-46.00 -35.96,-28.68 -44.85,10.24 -19.96,41.44 19.96,41.44 44.85,10.24 35.96,-28.68" fill="#e4ecfd"/><polygon points="0.00,-46.00 -19.16,-36.77 -19.96,-10.36 16.80,-37.91" fill="#cddcfb" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="-19.16,-36.77 -35.96,-28.68 -40.70,-7.94 -20.54,9.14" fill="#b5ccf9" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="-40.70,-7.94 -44.85,10.24 -31.58,26.87 -5.66,21.76" fill="#6e9df2" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="-31.58,26.87 -19.96,41.44 1.31,41.44 13.49,17.99" fill="#2c5fd4" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="1.31,41.44 19.96,41.44 33.22,24.81 22.47,0.67" fill="#2c5fd4" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="33.22,24.81 44.85,10.24 40.11,-10.50 14.54,-17.15" fill="#6e9df2" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="-4.34,-22.06 40.11,-10.50 35.96,-28.68 16.80,-37.91" fill="#b5ccf9" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="0.00,-46.00 -35.96,-28.68 -44.85,10.24 -19.96,41.44 19.96,41.44 44.85,10.24 35.96,-28.68" fill="none" stroke="#04081a" stroke-width="2.0" stroke-linejoin="round"/></svg><span>Septagon</span><span class="sr">, back to the top</span></a>
+    <a class="brand" href="#"><svg viewBox="-50 -50 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><polygon points="0.00,-46.00 -35.96,-28.68 -44.85,10.24 -19.96,41.44 19.96,41.44 44.85,10.24 35.96,-28.68" fill="#e4ecfd"/><polygon points="0.00,-46.00 -19.16,-36.77 -19.96,-10.36 16.80,-37.91" fill="#cddcfb" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="-19.16,-36.77 -35.96,-28.68 -40.70,-7.94 -20.54,9.14" fill="#b5ccf9" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="-40.70,-7.94 -44.85,10.24 -31.58,26.87 -5.66,21.76" fill="#6e9df2" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="-31.58,26.87 -19.96,41.44 1.31,41.44 13.49,17.99" fill="#2c5fd4" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="1.31,41.44 19.96,41.44 33.22,24.81 22.47,0.67" fill="#2c5fd4" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="33.22,24.81 44.85,10.24 40.11,-10.50 14.54,-17.15" fill="#6e9df2" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="-4.34,-22.06 40.11,-10.50 35.96,-28.68 16.80,-37.91" fill="#b5ccf9" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="0.00,-46.00 -35.96,-28.68 -44.85,10.24 -19.96,41.44 19.96,41.44 44.85,10.24 35.96,-28.68" fill="none" stroke="#04081a" stroke-width="2.0" stroke-linejoin="round"/></svg><span class="name-text">Septagon</span><span class="sr">, back to the top</span></a>
     <div class="fstop" id="fstop" hidden><b id="fnum" aria-hidden="true">ƒ/16</b><span aria-hidden="true">aperture · 7 blades</span><button type="button" id="motion" aria-pressed="false">Pause</button></div>
     <nav class="nav" aria-label="Sections">
       <a href="#studio">Studio</a>
