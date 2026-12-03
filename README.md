@@ -14,8 +14,7 @@ The Septagon studio's site, served by GitHub Pages at [septagon.dev](https://sep
   the script fails, the page shows the logo still and the chapters as plain text.
 - **How it is served:** GitHub Pages from `main`, at the root. `CNAME` names the custom domain, and `.nojekyll` tells
   Pages to serve the files as they are. `404.html` is the not-found page and `og.jpg` the link preview.
-- **DNS:** septagon.dev is in Cloudflare. The bare domain and `www` point at GitHub Pages; the home services moved to
-  `home.septagon.dev`.
+- **DNS:** septagon.dev is in Cloudflare; the bare domain and `www` point at GitHub Pages.
 - **Nothing third-party:** the font (Instrument Sans, SIL Open Font License 1.1, `fonts/OFL.txt`) and GSAP
   (`vendor/gsap/`, GreenSock's standard "no charge" licence) are served from this site, so a visitor's browser
   contacts no other server.
