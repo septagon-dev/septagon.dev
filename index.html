@@ -12,7 +12,7 @@
 <meta property="og:url" content="https://septagon.dev/">
 <meta property="og:title" content="Septagon · Software studio">
 <meta property="og:description" content="We build software, and the ground it stands on. A software studio, and the home of PlatformKit.">
-<meta property="og:image" content="https://septagon.dev/og.png">
+<meta property="og:image" content="https://septagon.dev/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The Septagon iris: seven blue glass blades around a bright centre.">
@@ -44,7 +44,7 @@
 
 /* Layout: an optical bench. Text sits on a left-hand rail; the iris lives behind it on a fixed canvas,
    opens as the page scrolls, and closes again around the last call to action. One dark world, on purpose.
-   One breakpoint, 900px, is shared by this CSS and the script, so the iris and the text never disagree. */
+   One query, "(max-width: 900px), (max-aspect-ratio: 1/1)", stacks the hero in this CSS and in the script, so the iris and the text never disagree. */
 :root {
   --abyss: #04081a;      /* the dark around the lens */
   --deep: #0a1534;       /* panels and code */
@@ -86,13 +86,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--azure); outline
   align-items: center; justify-content: flex-end; padding-right: 5vw; }
 .iris-fallback svg { width: min(46vmin, 480px); opacity: .34; }
 .no-gl #iris { display: none; }
+/* a still iris belongs to the hero, and scrolls away with it */
+.still #iris, .iris-fallback { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: 100vh; }
 .no-gl .iris-fallback { display: flex; }
-@media (max-width: 900px) { .iris-fallback { align-items: flex-start; justify-content: center; padding: 12vh 0 0; }
+@media (max-width: 900px), (max-aspect-ratio: 1/1) { .iris-fallback { align-items: flex-start; justify-content: center; padding: 12vh 0 0; }
   .iris-fallback svg { width: min(62vw, 320px); } }
 /* keeps text legible where it crosses the brightest part of the iris */
 .scrim { position: fixed; inset: 0; z-index: 0; pointer-events: none;
   background: linear-gradient(90deg, rgba(4,8,26,.84) 0%, rgba(4,8,26,.58) 40%, rgba(4,8,26,0) 66%); }
-@media (max-width: 900px) { .scrim { background: linear-gradient(180deg, rgba(4,8,26,0) 0%, rgba(4,8,26,.6) 42%, rgba(4,8,26,.82) 100%); } }
+@media (max-width: 900px), (max-aspect-ratio: 1/1) { .scrim { background: linear-gradient(180deg, rgba(4,8,26,0) 0%, rgba(4,8,26,.6) 42%, rgba(4,8,26,.82) 100%); } }
 
 .wrap { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding-left: var(--gutter-l); padding-right: var(--gutter-r); }
 
@@ -105,7 +107,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--azure); outline
 .nav { display: flex; gap: 26px; margin-left: auto; align-items: center; }
 .nav a { text-decoration: none; color: var(--muted); font-size: .95rem; transition: color .2s; }
 .nav a:hover { color: var(--frost); }
-.nav .pill { color: var(--abyss); background: var(--mist); padding: 9px 16px; border-radius: 999px; font-weight: 600; }
+.nav .pill { color: var(--abyss); background: var(--mist); padding: 9px 16px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
 .nav .pill:hover { color: var(--abyss); background: var(--frost); }
 @media (max-width: 900px) { .nav a:not(.pill) { display: none; } }
 /* the narrowest phones: the mark alone; the name stays for screen readers */
@@ -120,9 +122,7 @@ h3 { font-weight: 500; font-size: 1.15rem; line-height: 1.3; letter-spacing: .01
 p { margin: 0; max-width: 62ch; }
 .lead { font-size: clamp(1.1rem, 1.6vw, 1.3rem); color: var(--mist); max-width: 54ch; }
 h1 .glint { background: linear-gradient(100deg, var(--frost) 0%, var(--mist) 30%, var(--azure) 55%, var(--frost) 80%);
-  background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: glint 7s ease-in-out infinite; }
-@keyframes glint { 0%, 100% { background-position: 0% 0; } 50% { background-position: 100% 0; } }
+  background-size: 220% 100%; background-position: 30% 0; -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* sections */
 section { position: relative; z-index: 1; padding-block: clamp(5rem, 14vh, 9.5rem); }
@@ -130,7 +130,7 @@ section { position: relative; z-index: 1; padding-block: clamp(5rem, 14vh, 9.5re
 .hero { min-height: min(92vh, 900px); display: flex; align-items: center; padding-block: clamp(3rem, 8vh, 6rem) clamp(6rem, 14vh, 9rem); }
 .hero > .wrap { flex: 1; min-width: 0; }
 .hero .rail { gap: 28px; max-width: 700px; }
-@media (max-width: 900px) { .hero { align-items: flex-end; min-height: 0; padding-top: min(52vh, 560px); } }
+@media (max-width: 900px), (max-aspect-ratio: 1/1) { .hero { align-items: flex-end; min-height: 0; padding-top: min(54vh, 760px); } }
 .actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 6px; }
 .btn { display: inline-flex; align-items: center; gap: 10px; padding: 15px 24px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 1rem; transition: transform .25s, background .25s, box-shadow .25s; }
 .btn.primary { background: var(--mist); color: var(--abyss); }
@@ -202,11 +202,10 @@ footer a:hover { color: var(--frost); }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  h1 .glint { animation: none; }
   .btn, .offer { transition: none; }
 }
 </style>
-<noscript><style>#iris { display: none; } .iris-fallback { display: flex; }</style></noscript>
+<noscript><style>#iris { display: none; } .iris-fallback { display: flex; } .bar { background: rgba(4, 8, 26, .9); } .copy { display: none; }</style></noscript>
 </head>
 <body>
 <canvas id="iris" aria-hidden="true"></canvas>
@@ -216,7 +215,7 @@ footer a:hover { color: var(--frost); }
 <header class="bar" id="bar">
   <div class="wrap">
     <a class="brand" href="#"><svg viewBox="-50 -50 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><polygon points="0.00,-46.00 -35.96,-28.68 -44.85,10.24 -19.96,41.44 19.96,41.44 44.85,10.24 35.96,-28.68" fill="#e4ecfd"/><polygon points="0.00,-46.00 -19.16,-36.77 -19.96,-10.36 16.80,-37.91" fill="#cddcfb" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="-19.16,-36.77 -35.96,-28.68 -40.70,-7.94 -20.54,9.14" fill="#b5ccf9" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="-40.70,-7.94 -44.85,10.24 -31.58,26.87 -5.66,21.76" fill="#6e9df2" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="-31.58,26.87 -19.96,41.44 1.31,41.44 13.49,17.99" fill="#2c5fd4" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="1.31,41.44 19.96,41.44 33.22,24.81 22.47,0.67" fill="#2c5fd4" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="33.22,24.81 44.85,10.24 40.11,-10.50 14.54,-17.15" fill="#6e9df2" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="-4.34,-22.06 40.11,-10.50 35.96,-28.68 16.80,-37.91" fill="#b5ccf9" stroke="#04081a" stroke-width="1.4" stroke-linejoin="round"/><polygon points="0.00,-46.00 -35.96,-28.68 -44.85,10.24 -19.96,41.44 19.96,41.44 44.85,10.24 35.96,-28.68" fill="none" stroke="#04081a" stroke-width="2.0" stroke-linejoin="round"/></svg><span class="name-text">Septagon</span><span class="sr">, back to the top</span></a>
-    <div class="fstop" id="fstop" hidden><b id="fnum" aria-hidden="true">ƒ/16</b><span aria-hidden="true">aperture · 7 blades</span><button type="button" id="motion" aria-pressed="false">Pause</button></div>
+    <div class="fstop" id="fstop" hidden><b id="fnum" aria-hidden="true">ƒ/16</b><span aria-hidden="true">aperture · 7 blades</span><button type="button" id="motion" aria-label="Pause the iris's motion">Pause</button></div>
     <nav class="nav" aria-label="Sections">
       <a href="#studio">Studio</a>
       <a href="#platformkit">PlatformKit</a>
@@ -326,7 +325,7 @@ workflow  <span class="s">-&gt;</span> renderer pack</pre>
       </div>
       <div class="principles panel">
         <div class="principle"><h3>Every change is reviewed</h3><p>Each branch gets an adversarial review before it reaches the main line.</p></div>
-        <div class="principle"><h3>Everything is code</h3><p>Our networks, clusters, storage and GPUs are described in Git and applied from a reviewed plan, so any of it can be rebuilt.</p></div>
+        <div class="principle"><h3>Everything is code</h3><p>Our networks, clusters, storage and GPUs are described in Git and changed through reviewed plans.</p></div>
         <div class="principle"><h3>Open foundations</h3><p>The shared foundation is public. Client applications build on its contracts without becoming part of it.</p></div>
       </div>
     </div>
@@ -363,6 +362,7 @@ workflow  <span class="s">-&gt;</span> renderer pack</pre>
   // ---------- copy the contact address ----------
   const copyBtn = document.getElementById("copy-mail"), copyStatus = document.getElementById("copy-status");
   copyBtn.addEventListener("click", async () => {
+    copyStatus.textContent = "";
     try { await navigator.clipboard.writeText(copyBtn.dataset.mail); copyBtn.textContent = "Copied"; copyStatus.textContent = "Email address copied."; }
     catch { const a = copyBtn.previousElementSibling.querySelector("a"), r = document.createRange(); r.selectNodeContents(a);
       const s = getSelection(); s.removeAllRanges(); s.addRange(r); copyBtn.textContent = "Selected"; copyStatus.textContent = "Email address selected; copy it with your keyboard."; }
@@ -381,10 +381,11 @@ workflow  <span class="s">-&gt;</span> renderer pack</pre>
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
   const reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");
   const finePointer = matchMedia("(pointer: fine)").matches;
-  const NARROW = 900;   // the same breakpoint as the CSS
+  const stackQuery = matchMedia("(max-width: 900px), (max-aspect-ratio: 1/1)");   // the same query as the CSS
   // Software WebGL would run this shader on the CPU; such a browser gets the static iris instead.
   // (?gl=any lifts that, for testing in a headless browser.)
   const anyGL = /[?&]gl=any\b/.test(location.search);
+  const fixedScale = /[?&]hq\b/.test(location.search);   // ?hq: no resolution drop (for rendering the share image)
   const gl = canvas.getContext("webgl", { antialias: false, alpha: false, depth: false, powerPreference: "default", failIfMajorPerformanceCaveat: !anyGL });
 
   const VERT = "attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }";
@@ -402,7 +403,7 @@ workflow  <span class="s">-&gt;</span> renderer pack</pre>
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y); }
   float fbm(vec2 p){ float v = 0.0, a = 0.5; mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
     for (int i = 0; i < 5; i++){ v += a*noise(p); p = m*p; a *= 0.5; } return v; }
-  float ang(vec2 p){ return atan(p.y, p.x + 1e-6); }               // defined at the centre too
+  float ang(vec2 p){ return atan(p.y, p.x + 1e-4); }               // defined at the centre too
   float sdPoly(vec2 p, float r, float rot){
     float s = TAU/N; float a = mod(ang(p) - rot, s) - 0.5*s;
     vec2 q = length(p)*vec2(cos(a), abs(sin(a)));
@@ -492,7 +493,7 @@ workflow  <span class="s">-&gt;</span> renderer pack</pre>
   fstop.hidden = false;
 
   // ---------- where the iris should be ----------
-  let scale = innerWidth <= NARROW ? 0.75 : 1, railRight = 0;
+  let scale = stackQuery.matches ? 0.75 : 1, railRight = 0;
   function resize() {
     if (!innerWidth || !innerHeight) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5) * scale;
@@ -503,11 +504,11 @@ workflow  <span class="s">-&gt;</span> renderer pack</pre>
   // It opens through the hero, stays wide and dim behind the middle sections, and closes again around the final
   // call to action. On a wide screen it sits in the space to the right of the hero's text, sized to fit it.
   function target(still) {
-    const vw = innerWidth, vh = innerHeight;
+    const vw = document.documentElement.clientWidth || innerWidth, vh = innerHeight;
     if (!vw || !vh) return null;
-    const aspect = vw / vh, narrow = vw <= NARROW;
+    const aspect = vw / vh, narrow = stackQuery.matches;
     const avail = Math.max(0, vw - railRight - 24) / vh;           // free width beside the text, in shader units
-    const zb = narrow ? Math.min(0.62, aspect) : clamp(avail / 0.82, 0.5, 1);   // narrow: below the header, above the text
+    const zb = narrow ? Math.min(0.62, aspect) : clamp(avail / 0.82, 0.25, 1);   // narrow: below the header, above the text
     const heroC = narrow ? [0, 0.21] : [(railRight + 12 + (avail * vh) / 2 - vw / 2) / vh, 0];
     if (still) return { open: 0.3, zoom: zb, fade: 0.8, cx: heroC[0], cy: heroC[1] };
     const max = Math.max(1, document.documentElement.scrollHeight - vh), y = scrollY;
@@ -522,8 +523,11 @@ workflow  <span class="s">-&gt;</span> renderer pack</pre>
     return { open, zoom, fade, cx, cy };
   }
 
+  resize();
   let paused = reduceQuery.matches;
-  try { if (localStorage.getItem("septagon-motion") === "paused") paused = true; } catch {}
+  let stored = null;
+  try { stored = localStorage.getItem("septagon-motion"); } catch {}
+  if (stored) paused = stored === "paused";
   let cur = target(paused) || { open: 0.3, zoom: 1, fade: 1, cx: 0, cy: 0 };
   const mouse = [0, 0], mouseT = [0, 0];
   addEventListener("pointermove", e => {
@@ -551,13 +555,13 @@ workflow  <span class="s">-&gt;</span> renderer pack</pre>
   const t0 = performance.now();
   let running = false, last = t0, winStart = t0, winFrames = 0, winTime = 0;
   function frame(now) {
-    if (paused || document.hidden) { running = false; return; }
+    if (paused || document.hidden || lost) { running = false; return; }
     const dt = now - last; last = now;
     // Keep it smooth on slower GPUs: over each second, if frames averaged more than 40 ms, drop the resolution.
     // A browser capped at 30 fps (33 ms) is left alone.
-    winFrames++; winTime += dt;
+    if (dt > 250) { winStart = now; winFrames = 0; winTime = 0; } else { winFrames++; winTime += dt; }
     if (now - winStart > 1000) {
-      if (winTime / winFrames > 40 && scale > 0.45) { scale *= 0.8; resize(); }
+      if (!fixedScale && winTime / winFrames > 40 && scale > 0.45) { scale *= 0.8; resize(); }
       winStart = now; winFrames = 0; winTime = 0;
     }
     const tg = target(false);
@@ -572,16 +576,17 @@ workflow  <span class="s">-&gt;</span> renderer pack</pre>
 
   function setPaused(p, remember) {
     paused = p;
-    motionBtn.textContent = p ? "Play" : "Pause"; motionBtn.setAttribute("aria-pressed", String(p));
+    motionBtn.textContent = p ? "Play" : "Pause";
+    document.documentElement.classList.toggle("still", p);
     motionBtn.setAttribute("aria-label", p ? "Play the iris's motion" : "Pause the iris's motion");
-    if (remember) { try { localStorage.setItem("septagon-motion", p ? "paused" : "playing"); } catch {} }
+    if (remember) { stored = p ? "paused" : "playing"; try { localStorage.setItem("septagon-motion", stored); } catch {} }
     if (p) still(); else start();
   }
   motionBtn.addEventListener("click", () => setPaused(!paused, true));
-  reduceQuery.addEventListener?.("change", e => setPaused(e.matches, false));
+  reduceQuery.addEventListener?.("change", e => { if (!stored) setPaused(e.matches, false); });
   addEventListener("resize", () => { if (paused) still(); else resize(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) start(); });
-  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); lost = true; running = false; });
+  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); lost = true; });
   canvas.addEventListener("webglcontextrestored", () => {
     try { U = build(); lost = false; resize(); if (paused) still(); else start(); }
     catch (e) { console.warn("iris shader:", e); document.documentElement.classList.add("no-gl"); fstop.hidden = true; }
