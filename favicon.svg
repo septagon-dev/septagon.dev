@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100">
+<polygon points="0.00,-46.00 -35.96,-28.68 -44.85,10.24 -19.96,41.44 19.96,41.44 44.85,10.24 35.96,-28.68" fill="#e4ecfd"/>
+<polygon points="0.00,-46.00 -19.16,-36.77 -19.96,-10.36 16.80,-37.91" fill="#cddcfb" stroke="#04081a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="-19.16,-36.77 -35.96,-28.68 -40.70,-7.94 -20.54,9.14" fill="#b5ccf9" stroke="#04081a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="-40.70,-7.94 -44.85,10.24 -31.58,26.87 -5.66,21.76" fill="#6e9df2" stroke="#04081a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="-31.58,26.87 -19.96,41.44 1.31,41.44 13.49,17.99" fill="#2c5fd4" stroke="#04081a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1.31,41.44 19.96,41.44 33.22,24.81 22.47,0.67" fill="#2c5fd4" stroke="#04081a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="33.22,24.81 44.85,10.24 40.11,-10.50 14.54,-17.15" fill="#6e9df2" stroke="#04081a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="-4.34,-22.06 40.11,-10.50 35.96,-28.68 16.80,-37.91" fill="#b5ccf9" stroke="#04081a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="0.00,-46.00 -35.96,-28.68 -44.85,10.24 -19.96,41.44 19.96,41.44 44.85,10.24 35.96,-28.68" fill="none" stroke="#04081a" stroke-width="3" stroke-linejoin="round"/>
+</svg>
