@@ -88,7 +88,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--azure); outline
 .no-gl #iris { display: none; }
 /* a still iris belongs to the hero, and scrolls away with it */
 .still #iris, .iris-fallback { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: 100vh; }
-.still #iris { -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }
+.still #iris { -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); }
 .no-gl .iris-fallback { display: flex; }
 @media (max-width: 900px), (max-aspect-ratio: 1/1) { .iris-fallback { align-items: flex-start; justify-content: center; padding: 12vh 0 0; }
   .iris-fallback svg { width: min(62vw, 320px); } }
@@ -561,7 +561,8 @@ workflow  <span class="s">-&gt;</span> renderer pack</pre>
     const dt = now - last; last = now;
     // Keep it smooth on slower GPUs: over each second, if frames averaged more than 40 ms, drop the resolution.
     // A browser capped at 30 fps (33 ms) is left alone.
-    if (dt > 250 && !prevLong) { winStart = now; winFrames = 0; winTime = 0; } else { winFrames++; winTime += dt; }
+    // a gap over 2 s is the tab coming back; a lone long frame is a hitch; a run of long frames is a slow device
+    if (dt > 2000 || (dt > 250 && !prevLong)) { winStart = now; winFrames = 0; winTime = 0; } else { winFrames++; winTime += dt; }
     prevLong = dt > 250;
     if (now - winStart > 1000) {
       if (!fixedScale && winTime / winFrames > 40 && scale > 0.45) { scale *= 0.8; resize(); }
@@ -583,7 +584,7 @@ workflow  <span class="s">-&gt;</span> renderer pack</pre>
     document.documentElement.classList.toggle("still", p);
     motionBtn.setAttribute("aria-label", p ? "Play the iris's motion" : "Pause the iris's motion");
     if (remember) { stored = p ? "paused" : "playing"; try { localStorage.setItem("septagon-motion", stored); } catch {} }
-    if (p) still(); else { const tg = target(false); if (tg) cur = tg; start(); }
+    if (p) still(); else { resize(); const tg = target(false); if (tg) cur = tg; start(); }
   }
   motionBtn.addEventListener("click", () => setPaused(!paused, true));
   reduceQuery.addEventListener?.("change", e => { if (!stored) setPaused(e.matches, false); });
