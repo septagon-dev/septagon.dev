@@ -21,7 +21,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<script>document.documentElement.classList.add("js");</script>
+<script>(function (d) { d.classList.add("js"); /* until the page is ready, any failed script leaves the plain stacked page */ addEventListener("error", function () { if (!window.septagonReady) { window.septagonDead = true; d.classList.remove("js"); } }, true); })(document.documentElement);</script>
 <style>
 /* One typeface, self-hosted (fonts/OFL.txt): no visitor's browser contacts a font CDN. */
 @font-face { font-family: "Instrument Sans"; font-style: normal; font-weight: 400 700; font-display: swap;
@@ -130,6 +130,8 @@ html.js, html.js body { overscroll-behavior: none; }   /* dragging back down mus
 .js #mark-still { display: none; }                      /* with the script, the pieces fly in instead */
 #mini polygon { transition: opacity .12s ease; }
 .w { display: inline-block; }
+.nowrap { white-space: nowrap; }   /* the switching word keeps its full stop */
+.js .chapter { align-content: safe center; }   /* centred when it fits; from the top when it must scroll, so nothing is out of reach */
 .w, .c, .mono { color: inherit; }   /* the pieces of a heading take their line's colour, muted or ink */
 /* the text under the mouse: words move by `translate`/`rotate`, so they never fight the film's `transform` */
 .w { transition: translate .45s cubic-bezier(.34, 1.4, .64, 1), rotate .45s cubic-bezier(.34, 1.4, .64, 1); }
@@ -142,7 +144,7 @@ html.js, html.js body { overscroll-behavior: none; }   /* dragging back down mus
 @media (prefers-reduced-motion: reduce) { .w, #mobile h2, #mobile .lede, #platformkit h2, #contact h2 .w { transition: none; } }
 .mono { font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace; font-size: .9em; letter-spacing: -.02em; }
 .c.caret { box-shadow: .07em 0 0 0 var(--blue); }
-.typed .c.caret { animation: caret 1.1s steps(1) infinite; }
+.typed .c.caret { animation: caret 1.1s steps(1) 4; }   /* four blinks, then still */
 @keyframes caret { 50% { box-shadow: none; } }
 @media (prefers-reduced-motion: reduce) { .typed .c.caret { animation: none; } }
 /* the film: the timeline moves the chapters' lines, not CSS transitions; a playhead runs along the chapters' rule */
@@ -152,10 +154,10 @@ html.js, html.js body { overscroll-behavior: none; }   /* dragging back down mus
 .film .steps a::after { display: none; }
 .underline { position: absolute; left: 0; top: 0; width: 1px; height: 1px; background: var(--ink); transform-origin: 0 0; pointer-events: none; }
 h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }   /* a heading takes focus for screen readers; it is not a control */
-/* the way through: four chapters, the current one marked; a hint until the visitor takes the first step */
+/* the way through: seven chapters, the current one marked; a hint until the visitor takes the first step */
 .steps { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; padding-block: 18px 24px; border-top: 1px solid var(--line); font-size: .92rem; }
 .steps a { display: inline-flex; gap: 8px; align-items: baseline; text-decoration: none; color: var(--muted); padding-block: 4px; position: relative; transition: color .25s; }
-.steps a span { font-variant-numeric: tabular-nums; font-size: .78rem; opacity: .7; }
+.steps a span { font-variant-numeric: tabular-nums; font-size: .78rem; }
 .steps a::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 1px; background: var(--ink); transform: scaleX(0); transform-origin: left; transition: transform .5s var(--ease); }
 .steps a:hover { color: var(--ink); }
 .steps a[aria-current="step"] { color: var(--ink); }
@@ -177,11 +179,8 @@ html:not(.js) .steps { display: none; }
   .button, .button svg, .link, .steps a::after { transition: none; }
 }
 
-/* one screen, but never squashed: a frame shorter than this (a preview that sizes itself) gets a proper page */
-.js .frame { min-height: 620px; }
-@media (max-height: 619px) { .js body { overflow: auto; } }
-.art { width: min(100%, 520px); }
-@media (max-width: 820px), (max-aspect-ratio: 4/5) { .art { width: min(80vw, 36vh, 340px); } }
+.art { width: min(100%, 520px, 62vh); }
+@media (max-width: 820px), (max-aspect-ratio: 4/5) { .art { width: min(76vw, 32vh, 320px); } }
 </style>
 </head>
 <body>
@@ -237,7 +236,7 @@ html:not(.js) .steps { display: none; }
       <section class="chapter" id="infrastructure" aria-labelledby="t-infrastructure">
         <span class="kind"><svg class="glyph" viewBox="-50 -50 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><polygon points="0.00,-46.00 -19.16,-36.77 -19.96,-10.36 16.80,-37.91" style="--tone:#cddcfb" opacity=".22"/><polygon points="-19.16,-36.77 -35.96,-28.68 -40.70,-7.94 -20.54,9.14" style="--tone:#b5ccf9" opacity=".22"/><polygon points="-40.70,-7.94 -44.85,10.24 -31.58,26.87 -5.66,21.76" style="--tone:#6e9df2" opacity=".22"/><polygon points="-31.58,26.87 -19.96,41.44 1.31,41.44 13.49,17.99" style="--tone:#2c5fd4"/><polygon points="1.31,41.44 19.96,41.44 33.22,24.81 22.47,0.67" style="--tone:#2c5fd4" opacity=".22"/><polygon points="33.22,24.81 44.85,10.24 40.11,-10.50 14.54,-17.15" style="--tone:#6e9df2" opacity=".22"/><polygon points="-4.34,-22.06 40.11,-10.50 35.96,-28.68 16.80,-37.91" style="--tone:#b5ccf9" opacity=".22"/></svg>Infrastructure</span>
         <h2 id="t-infrastructure" tabindex="-1">Infrastructure, written as <span class="mono">code</span>.</h2>
-        <p class="lede">Kubernetes clusters, networks and storage, declared in code, so every environment can be rebuilt from scratch and reviewed like any other change.</p>
+        <p class="lede">Kubernetes clusters, networks and storage, declared in code, so an environment can be rebuilt from its code and every change is reviewed first.</p>
         <div class="actions">
           <a class="button invite" href="#contact" data-go="6">Write to us
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
@@ -246,8 +245,8 @@ html:not(.js) .steps { display: none; }
 
       <section class="chapter" id="ai" aria-labelledby="t-ai">
         <span class="kind"><svg class="glyph" viewBox="-50 -50 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><polygon points="0.00,-46.00 -19.16,-36.77 -19.96,-10.36 16.80,-37.91" style="--tone:#cddcfb" opacity=".22"/><polygon points="-19.16,-36.77 -35.96,-28.68 -40.70,-7.94 -20.54,9.14" style="--tone:#b5ccf9" opacity=".22"/><polygon points="-40.70,-7.94 -44.85,10.24 -31.58,26.87 -5.66,21.76" style="--tone:#6e9df2"/><polygon points="-31.58,26.87 -19.96,41.44 1.31,41.44 13.49,17.99" style="--tone:#2c5fd4" opacity=".22"/><polygon points="1.31,41.44 19.96,41.44 33.22,24.81 22.47,0.67" style="--tone:#2c5fd4" opacity=".22"/><polygon points="33.22,24.81 44.85,10.24 40.11,-10.50 14.54,-17.15" style="--tone:#6e9df2" opacity=".22"/><polygon points="-4.34,-22.06 40.11,-10.50 35.96,-28.68 16.80,-37.91" style="--tone:#b5ccf9" opacity=".22"/></svg>AI</span>
-        <h2 id="t-ai" tabindex="-1">AI that runs on your <span class="w swap"><span class="swap-in">terms</span></span>.</h2>
-        <p class="lede">Language models served on your own hardware, from GPU servers to small devices at the edge, built into the products we make.</p>
+        <h2 id="t-ai" tabindex="-1">AI that runs on your <span class="nowrap"><span class="w swap"><span class="swap-in">terms</span></span>.</span></h2>
+        <p class="lede">We serve language models on hardware you control, from GPU servers to small devices at the edge, and build them into products.</p>
         <div class="actions">
           <a class="button invite" href="#contact" data-go="6">Write to us
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
@@ -294,7 +293,8 @@ html:not(.js) .steps { display: none; }
 // letting go settles on the nearest figure. Its rhythm is 19/7, the convergent of e with seven in it.
 // Pure SVG; MorphSVG reshapes the pieces. Without GSAP the logo stays still and the chapters still change.
 (() => {
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (window.septagonDead) return;                                    // an earlier script failed: the page stays plain text
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, coarse = matchMedia("(pointer: coarse)").matches;
   const gsap = window.gsap;
   const SVGNS = "http://www.w3.org/2000/svg";
   const el = (name, attrs = {}, parent) => { const e = document.createElementNS(SVGNS, name); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.append(e); return e; };
@@ -315,14 +315,21 @@ html:not(.js) .steps { display: none; }
 
   const chapters = [...document.querySelectorAll(".chapter")], steps = [...document.querySelectorAll(".steps [data-go]")];
   const hint = document.getElementById("hint"), home = location.pathname + location.search;
+  let destination = () => null, refocus = false;                     // the film says where a glide is heading (film())
   const setChapter = i => {
     const lost = chapters.some((c, k) => k !== i && c.contains(document.activeElement));
     chapters.forEach((c, k) => { c.classList.toggle("on", k === i); c.inert = k !== i; });
     steps.forEach(a => { if (+a.dataset.go === i) a.setAttribute("aria-current", "step"); else a.removeAttribute("aria-current"); });
     try { history.replaceState(null, "", i === 0 ? home : "#" + chapters[i].id); } catch { /* a sandboxed frame may refuse */ }
-    if (lost) chapters[i].querySelector("[tabindex='-1']").focus({ preventScroll: true });   // focus never falls to the page
+    // focus never falls to the page: it moves to the chapter the visitor arrives at, not to each one on the way
+    if (lost || refocus) {
+      const dest = destination();
+      if (dest === null || dest === i) { refocus = false; chapters[i].querySelector("[tabindex='-1']").focus({ preventScroll: true }); }
+      else { refocus = true; if (lost) document.activeElement.blur(); }
+    }
   };
   const plain = () => {                                              // without the film: the logo still, the chapters switch
+    window.septagonReady = true;
     still.style.display = "block";
     let at = Math.max(0, chapters.findIndex(c => "#" + c.id === location.hash));
     setChapter(at);
@@ -474,7 +481,9 @@ html:not(.js) .steps { display: none; }
       });
       n.replaceWith(frag);
     });
+    h.setAttribute("aria-label", h.textContent.replace(/\s+/g, " ").trim());
     walk(h);
+    h.querySelectorAll(".w").forEach(w => w.setAttribute("aria-hidden", "true"));
   }));
   // Each chapter's text arrives in the manner of its subject, as a pure function of where the film is, so it plays
   // forwards and backwards with the visitor.
@@ -506,7 +515,7 @@ html:not(.js) .steps { display: none; }
           } else if (theme === "bricks") {
             s.transform = u < 1 ? `translateY(${(-34 * (1 - u) * (1 - u)).toFixed(1)}px)` : "";
           } else if (theme === "stream") {
-            s.transform = u < 1 ? `translateY(${(6 * (1 - e)).toFixed(1)}px)` : ""; s.filter = u < 1 ? `blur(${(8 * (1 - e)).toFixed(2)}px)` : "";
+            s.transform = u < 1 ? `translateY(${(6 * (1 - e)).toFixed(1)}px)` : ""; s.filter = u < 1 && !coarse ? `blur(${(8 * (1 - e)).toFixed(2)}px)` : "";
           } else if (theme === "write") {
             s.clipPath = u < 1 ? `inset(-0.2em ${((1 - u) * 100).toFixed(1)}% -0.3em -0.1em)` : "";
           }
@@ -533,7 +542,7 @@ html:not(.js) .steps { display: none; }
   function apply(p) {
     const g = SEGS.find(x => p <= x.t0 + x.L + 1e-9) || SEGS[SEGS.length - 1], { from, into } = g, local = (p - g.t0) / g.L;
     const u = IDS.map(i => clamp((local - g.start[i]) / g.dur[i], 0, 1));
-    const atLogo = p < 0.01, atMail = Math.abs(p - LAST) < 0.05;
+    const atLogo = p < 0.01, atMail = Math.abs(p - LAST) < 0.05, writes = [];
     pieces.forEach((e, i) => {
       const air = reduce || into.together ? 0 : Math.sin(Math.PI * u[i]), l = lift[i].v, out = 1 - enter[i].v;
       let dx = 0, dy = -1.5 * l, turn = 0;
@@ -547,11 +556,12 @@ html:not(.js) .steps { display: none; }
         if (i === into.lead && after > 0 && after < 5) dy -= 4.2 * Math.exp(-after) * Math.sin(Math.PI * after); // the lead lands: a damped bounce
       }
       e.style.opacity = out ? Math.min(1, enter[i].v * 1.6).toFixed(3) : "";
-      if (air < 0.002 && Math.abs(dx) + Math.abs(dy) + Math.abs(turn) < 0.01 && l < 0.002) { e.removeAttribute("transform"); return; }
+      if (air < 0.002 && Math.abs(dx) + Math.abs(dy) + Math.abs(turn) < 0.01 && l < 0.002) { writes.push([e, null]); return; }
       const b = e.getBBox(), cx = b.x + b.width / 2, cy = b.y + b.height / 2;
       const tilt = b.width > 60 ? 0 : (i % 2 ? 1 : -1) * E * E * air;    // long pieces are carried level
-      e.setAttribute("transform", `translate(${(cx + dx).toFixed(2)} ${(cy + dy - g.arc[i] * air).toFixed(2)}) rotate(${(tilt + turn).toFixed(2)}) scale(${(1 + 0.06 * air + 0.03 * l).toFixed(3)}) translate(${(-cx).toFixed(2)} ${(-cy).toFixed(2)})`);
+      writes.push([e, `translate(${(cx + dx).toFixed(2)} ${(cy + dy - g.arc[i] * air).toFixed(2)}) rotate(${(tilt + turn).toFixed(2)}) scale(${(1 + 0.06 * air + 0.03 * l).toFixed(3)}) translate(${(-cx).toFixed(2)} ${(-cy).toFixed(2)})`]);
     });
+    writes.forEach(([e, tf]) => { if (tf) e.setAttribute("transform", tf); else e.removeAttribute("transform"); });
     // painting order: large pieces in the air go beneath; then the old figure, the landed pieces, and the rest in the air
     const flying = g.order.filter(i => u[i] > 0 && u[i] < 1);
     const want = (into.together ? into.z : [...flying.filter(i => into.under.includes(i)), ...from.z.filter(i => u[i] <= 0),
@@ -577,7 +587,7 @@ html:not(.js) .steps { display: none; }
     if (here !== shown) { shown = here; setChapter(here); svg.setAttribute("aria-label", "The Septagon mark, folded into " + STOP[here].label); }
     svg.classList.toggle("mail", atMail);
   }
-  const state = { p: 0 }, intro = { v: reduce ? 0 : -0.6 };
+  const state = { p: 0 }, intro = { v: 0 };
   document.documentElement.classList.add("film");
   const show = () => { tl.time(state.p); apply(state.p); };
   function redraw() { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; apply(state.p); }); } }
@@ -591,12 +601,13 @@ html:not(.js) .steps { display: none; }
   function to(p, duration = travel(state.p, p), done) {
     p = clamp(p, 0, LAST);
     if (glide) glide.kill();
-    peeking = false; target = base = p;
+    peeking = false; target = base = p; clearTimeout(settle);
     if (reduce) { state.p = Math.round(p); show(); if (done) done(); return; }
     glide = gsap.to(state, { p, duration, ease: "sine.inOut", onUpdate: show, onComplete: done });
   }
   const busy = () => glide && glide.isActive() && !peeking;
-  const begin = () => { if (!moved) { moved = true; hint.classList.add("gone"); } gsap.to(breath, { v: 0, duration: 0.2, overwrite: true, onUpdate: redraw }); quiet(); };
+  destination = () => (busy() ? Math.round(target) : null);
+  const begin = () => { if (!moved) { moved = true; hint.classList.add("gone"); } if (breath.v > 0) gsap.to(breath, { v: 0, duration: 0.2, overwrite: true, onUpdate: redraw }); quiet(); };
   const goChapter = (c, focus) => {
     begin(); c = clamp(c, 0, LAST);
     to(c, travel(state.p, c), focus ? () => chapters[c].querySelector("[tabindex='-1']").focus({ preventScroll: true }) : undefined);
@@ -606,9 +617,9 @@ html:not(.js) .steps { display: none; }
   const startChapter = chapters.findIndex(c => "#" + c.id === location.hash);
   measure(); show();
   addEventListener("resize", measure);
+  if (document.fonts) document.fonts.ready.then(measure);           // the chapter names' widths change when the font arrives
   if (!reduce) {
     gsap.to(enter, { v: 1, duration: 0.95, ease: "power3.out", stagger: 2 / 19 * 0.6, delay: 0.1, onUpdate: redraw });
-    gsap.to(intro, { v: 0, duration: 1.2, delay: 0.55, ease: "power3.out", onUpdate: redraw });
   }
   if (startChapter > 0) setTimeout(() => { if (!moved) to(startChapter); }, reduce ? 0 : 1100);
 
@@ -640,12 +651,19 @@ html:not(.js) .steps { display: none; }
   }, { passive: false });
   let drag = null;
   addEventListener("touchstart", e => {
-    if (e.touches.length > 1) { drag = null; return; }
-    drag = { y: e.touches[0].clientY, p: state.p, last: e.touches[0].clientY }; base = Math.round(state.p); target = state.p;
+    if (e.touches.length > 1) { if (drag) { drag = null; to(Math.round(state.p), 0.5); } return; }
+    const y = e.touches[0].clientY;
+    drag = { y, p: state.p, last: y, onText: chapters[shown].contains(e.target) };
+    if (!busy()) { base = Math.round(state.p); target = state.p; }
   }, { passive: true });
   addEventListener("touchmove", e => {
     if (!drag || reduce || e.touches.length > 1) return;
-    const y = e.touches[0].clientY; lastDir = Math.sign(drag.last - y) || lastDir; drag.last = y;
+    const y = e.touches[0].clientY, c = chapters[shown], dir = Math.sign(drag.last - y);
+    // On a chapter taller than its place, the finger scrolls the text; the film moves only once the text is at its edge.
+    if (drag.onText && dir && c.scrollHeight > c.clientHeight + 1 && !(dir > 0 ? c.scrollTop + c.clientHeight >= c.scrollHeight - 2 : c.scrollTop <= 0)) {
+      drag.y = drag.last = y; drag.p = state.p; return;
+    }
+    lastDir = dir || lastDir; drag.last = y;
     target = clamp(drag.p + (drag.y - y) / (innerHeight * 0.45), Math.max(0, base - 1), Math.min(LAST, base + 1));
     begin(); scrub();
   }, { passive: true });
@@ -661,7 +679,7 @@ html:not(.js) .steps { display: none; }
 
   // keys, the chapter links, and clicks on the figure glide through the same film, stepping from where it is heading
   addEventListener("keydown", e => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;          // a held key steps once
     if (/^(INPUT|TEXTAREA|BUTTON|A)$/.test(document.activeElement.tagName) && (e.key === " " || e.key === "Enter")) return;
     const here = busy() ? Math.round(target) : Math.round(state.p);
     if (["ArrowDown", "ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); goChapter(here + 1); }
@@ -671,7 +689,7 @@ html:not(.js) .steps { display: none; }
   });
   document.addEventListener("click", e => {
     const a = e.target.closest("[data-go]");
-    if (!a) return;
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;   // a new tab or window keeps the browser's way
     e.preventDefault(); goChapter(+a.dataset.go, true);
   });
   svg.addEventListener("click", e => {
@@ -683,10 +701,11 @@ html:not(.js) .steps { display: none; }
 
   // ---------- AI: "AI that runs on your terms": the last word switches vertically ----------
   { const slot = document.querySelector("#ai .swap"), WORDS = ["terms", "hardware", "devices", "servers"], AI = chapters.findIndex(c => c.id === "ai");
-    let n = 0, turning = false;
+    let n = 0, turning = false, rounds = 0;
+    const h2 = slot.closest("h2"), name = () => h2.setAttribute("aria-label", h2.getAttribute("aria-label").replace(/your \S+\.$/, `your ${WORDS[n]}.`));
     const turn = () => {
       if (turning || reduce) return;
-      turning = true; n = (n + 1) % WORDS.length;
+      turning = true; n = (n + 1) % WORDS.length; name();
       const old = slot.querySelector(".swap-in"), next = document.createElement("span");
       next.className = "swap-in"; next.textContent = WORDS[n];
       slot.style.width = slot.offsetWidth + "px"; next.style.position = "absolute"; next.style.left = "0"; slot.append(next);
@@ -696,8 +715,12 @@ html:not(.js) .steps { display: none; }
         .fromTo(next, { yPercent: 110, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.55, ease: "power3.out" }, 0.18)
         .to(slot, { width: to, duration: 0.5, ease: "power3.inOut" }, 0.1);
     };
-    setInterval(() => { if (shown === AI && !busy() && Math.abs(state.p - AI) < 0.01 && !document.hidden) turn(); }, 2600);
-    slot.closest("h2").addEventListener("pointerenter", e => { if (e.pointerType === "mouse") turn(); }); }
+    // By itself it goes round once, through every word and back to "terms", then stays still (no endless motion).
+    const timer = setInterval(() => {
+      if (shown !== AI || busy() || Math.abs(state.p - AI) > 0.01 || document.hidden || turning) return;
+      turn(); if (++rounds >= WORDS.length) clearInterval(timer);
+    }, 2600);
+    h2.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") turn(); }); }
 
   // ---------- small answers to the pointer and the keyboard ----------
   const hover = (node, on, off) => {
@@ -776,6 +799,7 @@ html:not(.js) .steps { display: none; }
     // Contact: the pointer writes a hand-drawn line under a word (CSS); nothing to do here
     copied = () => gsap.fromTo(answer, { dip: 0 }, { dip: 1, duration: 0.14, ease: "power2.out", yoyo: true, repeat: 1, repeatDelay: 0.02, onUpdate: redraw });
   }
+  window.septagonReady = true;                                        // from here on, a stray error leaves the film running
   }
 })();
 </script>
