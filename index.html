@@ -805,7 +805,7 @@ header a, .copy { position: relative; }
     if (!drag.moved && !drag.filmed) {                                   // the first 8 px decide: a tap's wobble, sideways, or the film
       const dx = Math.abs(e.touches[0].clientX - drag.x0), dy = Math.abs(drag.y0 - y);
       if (Math.max(dx, dy) < 8) return;
-      if (dx > dy) { drag.side = true; return; }
+      if (dx > 2 * dy) { drag.side = true; return; }                    // clearly sideways; a thumb's arc still counts as up or down
     }
     if (!drag.moved && Math.abs(drag.y - y) < 8) return;                 // back from the text: 8 px again before the film moves
     if (!drag.moved && !drag.filmed && busy()) {                         // a glide began under the resting finger: take it from here
@@ -842,15 +842,17 @@ header a, .copy { position: relative; }
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;   // a new tab or window keeps the browser's way
     e.preventDefault(); goChapter(+a.dataset.go, true);
   });
-  let lastTap = -1e9;
+  // The envelope opens an email. A visitor tapping through the figures reaches it mid-rhythm, so the first tap on it
+  // within 3 s of the figure tap that brought the film there is taken as part of the rhythm, once; the next opens the
+  // mail app. Keyboard activation (detail 0) is never held back.
+  let lastTap = -1e9, holdMail = -1e9;
   svg.addEventListener("click", e => {
-    const now = performance.now(), since = now - lastTap; lastTap = now;
-    // The envelope opens an email; a visitor tapping through the figures in rhythm reaches it mid-rhythm, so a tap within
-    // 1.5 s of the last one on the figure does not open it (a deliberate tap, after a pause, does).
-    if (e.target.closest("a")) { if (since < 1500) e.preventDefault(); return; }
-    if (since < 350) return;                                            // a double tap steps once
+    const now = performance.now();
+    if (e.target.closest("a")) { if (e.detail && now < holdMail) { holdMail = -1e9; e.preventDefault(); } return; }
+    if (now - lastTap < 350) return;                                    // a double tap steps once
+    lastTap = now;
     const here = busy() ? Math.round(target) : Math.round(state.p);
-    if (here < LAST) goChapter(here + 1);
+    if (here < LAST) { goChapter(here + 1); if (here + 1 === LAST) holdMail = now + 3000; }
   });
   addEventListener("hashchange", () => { const k = chapters.findIndex(c => "#" + c.id === location.hash); if (k >= 0 && k !== shown) goChapter(k, true); });
 
