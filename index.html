@@ -806,31 +806,44 @@ header a, .copy { position: relative; }
   }, { passive: false });
   let drag = null;
   const zoomed = () => !!window.visualViewport && visualViewport.scale > 1.01;
+  const commit = side => Math.max(0.12, 36 / ((side ? innerWidth : innerHeight) * 0.45));   // a drag of 36 px (or 12%) changes the chapter
   addEventListener("touchstart", e => {
     if (e.touches.length > 1) { if (drag) { drag = null; to(Math.round(state.p), 0.5); } return; }
     const y = e.touches[0].clientY, x0 = e.touches[0].clientX, c = chapters[shown], resume = busy() ? Math.round(target) : null, on = c.contains(e.target) ? c : null;
     if (glide) { glide.kill(); glide = null; } peeking = false;          // the finger holds the film where it is
     // on: the chapter whose text the finger is on (only it can scroll under this finger); could: whether that text could
     // scroll back or on when the finger came down (decided now, not at release, where iOS's rubber band skews scrollTop)
-    drag = { y, y0: y, x0, ax: x0, ay: y, side: false, p: state.p, last: y, on, could: on ? [textScrolls(c, -1), textScrolls(c, 1)] : [false, false], moved: false, filmed: false, resume, arrive: resume === null ? null : arrive };
+    // side: null until the first 8 px decide, then whether the film follows the finger across (from x) or up and down
+    drag = { y, y0: y, x0, x: x0, side: null, p: state.p, last: y, on, could: on ? [textScrolls(c, -1), textScrolls(c, 1)] : [false, false], moved: false, filmed: false, resume, arrive: resume === null ? null : arrive };
     base = Math.round(state.p); target = state.p;
   }, { passive: true });
   addEventListener("touchmove", e => {
     if (!drag || reduce || e.touches.length > 1 || zoomed()) return;  // zoomed in, a finger pans the page, not the film
     const y = e.touches[0].clientY, x = e.touches[0].clientX, c = chapters[shown], dir = Math.sign(drag.last - y);
+    const ax = Math.abs(x - drag.x0), ay = Math.abs(y - drag.y0);       // travel since the finger came down
+    if (drag.side === null) {                                            // the first 8 px decide: a tap's wobble, across, or up and down
+      if (Math.max(ax, ay) < 8) return;
+      drag.side = ax > 2 * ay;                                           // clearly across; a thumb's arc still counts as up or down
+    }
+    // Across, the film follows the finger like a page: to the left moves on, to the right goes back. The text never scrolls
+    // across, so it does not hold the film. Whichever way clearly takes over since the finger came down wins, counted from
+    // there: up or down after a start across (an L-shaped swipe), or across after a diagonal first step, as long as up or
+    // down has not gone far enough to change the chapter.
+    if (drag.side && ay >= 8 && ay > 2 * ax) { drag.side = false; drag.y = drag.y0; }
+    else if (!drag.side && ax >= 8 && ax > 2 * ay && Math.abs(target - drag.p) < commit(false)) { drag.side = true; drag.x = drag.x0; }
+    if (drag.side) {
+      if (!drag.moved && busy()) { glide.kill(); glide = null; base = Math.round(state.p); drag.p = target = state.p; drag.x = x; }   // a glide began under the resting finger
+      drag.moved = drag.filmed = true;
+      target = clamp(drag.p + (drag.x - x) / (innerWidth * 0.45), Math.max(0, base - 1), Math.min(LAST, base + 1));
+      begin(); scrub(); return;
+    }
     // On a chapter taller than its place, the finger scrolls the text; the film moves only once the text is at its edge.
     if (drag.on === c && textScrolls(c, dir)) {
       if (drag.filmed && Math.abs(state.p - base) > 0.001) { target = base; scrub(); }   // back into the text: the film returns to its figure
       if (Math.abs(drag.y0 - y) >= 8) drag.resume = null;               // reading here: stay here (a wobbling tap still resumes)
-      drag.y = drag.last = y; drag.p = drag.filmed ? base : state.p; drag.moved = false; drag.ax = x; drag.ay = y; return;   // from where the film is held
+      drag.y = drag.last = y; drag.p = drag.filmed ? base : state.p; drag.moved = false; return;   // from where the film is held
     }
-    const ax = Math.abs(x - drag.ax), ay = Math.abs(y - drag.ay);       // travel since the gesture began, or since the text let go
-    if (drag.side) { if (ay < 8 || ay <= 2 * ax) return; drag.side = false; drag.y = y; }   // sideways, until up or down clearly takes over
-    if (!drag.moved && !drag.filmed) {                                   // the first 8 px decide: a tap's wobble, sideways, or the film
-      if (Math.max(ax, ay) < 8) return;
-      if (ax > 2 * ay) { drag.side = true; return; }                    // clearly sideways; a thumb's arc still counts as up or down
-    }
-    if (!drag.moved && Math.abs(drag.y - y) < 8) return;                 // back from the text: 8 px again before the film moves
+    if (!drag.moved && Math.abs(drag.y - y) < 8) return;                 // 8 px up or down (again, back from the text) before the film moves
     if (!drag.moved && !drag.filmed && busy()) {                         // a glide began under the resting finger: take it from here
       glide.kill(); glide = null; base = Math.round(state.p); drag.p = target = state.p; drag.y = y;
     }
@@ -840,9 +853,14 @@ header a, .copy { position: relative; }
   }, { passive: true });
   const release = e => {
     if (!drag) return;
-    const end = e.changedTouches[0] || {}, dy = drag.y - end.clientY || 0, dx = end.clientX === undefined ? 0 : Math.abs(end.clientX - drag.x0);
-    if (reduce) { const d = Math.sign(dy); if (Math.abs(dy) > 48 && dx <= 2 * Math.abs(dy) && !zoomed() && !drag.could[d > 0 ? 1 : 0]) to(Math.round(state.p) + d); }   // not sideways, zoomed, or a swipe that scrolled the text
-    else if (drag.moved && Math.abs(target - drag.p) > 0.01) { lastDir = Math.sign(target - drag.p); to(landing(Math.max(0.12, 36 / (innerHeight * 0.45))), 0.7); }
+    const end = e.changedTouches[0] || {}, dy = drag.y - end.clientY || 0, across = end.clientX === undefined ? 0 : drag.x0 - end.clientX, dx = Math.abs(across);
+    if (reduce) {
+      const d = Math.sign(dy);
+      if (zoomed()) { /* zoomed in, the finger panned the page */ }
+      else if (dx > 48 && dx > 2 * Math.abs(dy)) to(Math.round(state.p) + Math.sign(across));   // across: to the left on, to the right back
+      else if (Math.abs(dy) > 48 && dx <= 2 * Math.abs(dy) && !drag.could[d > 0 ? 1 : 0]) to(Math.round(state.p) + d);   // not a swipe that scrolled the text
+    }
+    else if (drag.moved && Math.abs(target - drag.p) > 0.01) { lastDir = Math.sign(target - drag.p); to(landing(commit(drag.side)), 0.7); }
     else if (drag.resume !== null) to(drag.resume, undefined, drag.arrive);   // a tap during a glide: it carries on
     else { const rest = busy() ? target : state.p; if (Math.abs(rest - Math.round(rest)) > 0.001) to(Math.round(rest), 0.5); }   // never left between figures; a glide that began under the finger carries on
     drag = null;
