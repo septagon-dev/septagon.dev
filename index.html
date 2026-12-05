@@ -809,11 +809,21 @@ header a, .copy { position: relative; }
   const commit = side => Math.max(0.12, 36 / ((side ? innerWidth : innerHeight) * 0.45));   // a drag of 36 px (or 12%) changes the chapter
   // where the finger's text is scrolled, without iOS's rubber band past either end
   const scrolled = () => drag.on ? clamp(drag.on.scrollTop, 0, Math.max(0, drag.on.scrollHeight - drag.on.clientHeight)) : 0;
-  // Reading, not turning the page: the text has scrolled under the finger more than 8 px, and at least half as far as
-  // the finger has gone across (the same two to one that tells across from up and down; the text follows a drifting thumb).
-  const reading = across => { const read = Math.abs(scrolled() - drag.top); return read > 8 && read * 2 >= across; };
-  // a touch the system takes (an edge swipe), or a second finger: a drag goes back to where it began; a tap mid-glide lets it arrive
-  const abandon = () => { const d = drag; drag = null; if (!d.moved && d.resume !== null) to(d.resume, undefined, d.arrive); else to(base, 0.5); };
+  // Reading, not turning the page: since the stroke's way was decided, the text has scrolled under the finger more than
+  // 12 px and at least half as far as the finger has gone across. The text follows a drifting thumb, so a swipe across
+  // that rises a little still turns the page; on tall text, a stroke that scrolled the text that far reads, arc or not.
+  const reading = across => { const read = Math.abs(scrolled() - drag.top); return read > 12 && read * 2 >= across; };
+  // A touch the system takes (an edge swipe), or a second finger: a drag goes back to where it began; a tap mid-glide lets
+  // the glide arrive; a glide that began under a resting finger (a deep link's) carries on at its own pace.
+  const abandon = () => { const d = drag; drag = null; if (d.moved) to(base, 0.5); else if (d.resume !== null) to(d.resume, undefined, d.arrive); else if (!busy()) to(base, 0.5); };
+  // Which way the stroke goes now, from its travel since the finger came down (ax, ay), and how far the way it goes has
+  // carried the film (held). See touchmove.
+  const steer = (ax, ay, held) => {
+    const k = drag.loose ? 1.25 : 2;
+    if (drag.side && ay >= 8 && ay > k * ax && (drag.loose || ay >= 4 * ax || held < commit(true))) return false;
+    if (!drag.side && ax >= 8 && ax > k * ay && (drag.loose || ax >= 4 * ay || held < commit(false))) return true;
+    return drag.side;
+  };
   addEventListener("touchstart", e => {
     if (e.touches.length > 1) { if (drag) abandon(); return; }
     const y = e.touches[0].clientY, x0 = e.touches[0].clientX, c = chapters[shown], resume = busy() ? Math.round(target) : null, on = c.contains(e.target) ? c : null;
@@ -827,23 +837,29 @@ header a, .copy { position: relative; }
     drag.top = scrolled(); base = Math.round(state.p); target = state.p;
   }, { passive: true });
   addEventListener("touchmove", e => {
-    if (!drag || reduce || e.touches.length > 1 || zoomed()) return;  // zoomed in, a finger pans the page, not the film
+    if (!drag || e.touches.length > 1 || zoomed()) return;            // zoomed in, a finger pans the page, not the film
     const y = e.touches[0].clientY, x = e.touches[0].clientX, c = chapters[shown], dir = Math.sign(drag.last - y);
     const ax = Math.abs(x - drag.x0), ay = Math.abs(y - drag.y0);       // travel since the finger came down
     if (drag.side === null) {                                            // the first 8 px decide: a tap's wobble, across, or up and down
       if (Math.max(ax, ay) < 8) return;
       drag.side = ax > 2 * ay;                                           // clearly across, twice as far as up or down
       drag.loose = ax <= 2 * ay && ay <= 2 * ax;                         // neither way clearly: a thumb's arc, a diagonal step
-      if (drag.side) drag.top = scrolled();
+      drag.top = scrolled();                                             // reading counts from here (text still coasting from a flick settles first)
     }
     // Across, the film follows the finger like a page: to the left moves on, to the right goes back. A stroke goes the way it
     // mostly went, counted from where the finger came down. One that began clearly one way keeps it unless the other way gets
     // twice as far before the first could change the chapter (a diagonal first step, a short L), or four times as far after
     // (a long L); a hook keeps its way. One that began neither way clearly (a thumb's arc) follows whichever way leads by a
     // quarter: a right thumb's swipe to the right starts steeply up and still goes back.
-    const k = drag.loose ? 1.25 : 2;
-    if (drag.side && ay >= 8 && ay > k * ax && (drag.loose || ay >= 4 * ax || Math.abs(target - drag.p) < commit(true))) { drag.side = false; drag.y = drag.y0; }
-    else if (!drag.side && ax >= 8 && ax > k * ay && (drag.loose || ax >= 4 * ay || Math.abs(target - drag.p) < commit(false))) { drag.side = true; drag.x = drag.x0; drag.top = scrolled(); }
+    // A loose stroke that turns clearly one way (two to one, 48 px) is no longer loose. With reduced motion the same rules
+    // decide the way, by the finger's travel, and the release moves the film.
+    const was = drag.side, side = steer(ax, ay, reduce ? (was ? ax / (innerWidth * 0.45) : ay / (innerHeight * 0.45)) : Math.abs(target - drag.p));
+    if (side !== was) { drag.side = side; if (side) drag.x = drag.x0; else drag.y = drag.y0; }
+    if (drag.loose && Math.max(ax, ay) >= 48 && (ax > 2 * ay || ay > 2 * ax)) drag.loose = false;
+    if (reduce) return;
+    // While loose, the film peeks no further than halfway, so the chapter shown never changes and changes back mid-stroke;
+    // the release takes it the rest of the way.
+    const reach = drag.loose ? 0.49 : 1;
     if (drag.side) {
       // Once the finger is reading, it stays reading for the rest of the stroke: the film goes back to its figure and stays.
       if (drag.read || reading(ax)) {
@@ -853,7 +869,7 @@ header a, .copy { position: relative; }
       }
       if (!drag.moved && !drag.filmed && busy()) { glide.kill(); glide = null; base = Math.round(state.p); drag.p = target = state.p; drag.x = x; }   // a glide began under the resting finger
       drag.moved = drag.filmed = true;
-      target = clamp(drag.p + (drag.x - x) / (innerWidth * 0.45), Math.max(0, base - 1), Math.min(LAST, base + 1));
+      target = clamp(drag.p + (drag.x - x) / (innerWidth * 0.45), Math.max(0, base - reach), Math.min(LAST, base + reach));
       begin(); scrub(); return;
     }
     // On a chapter taller than its place, the finger scrolls the text; the film moves only once the text is at its edge.
@@ -867,7 +883,7 @@ header a, .copy { position: relative; }
       glide.kill(); glide = null; base = Math.round(state.p); drag.p = target = state.p; drag.y = y;
     }
     lastDir = dir || lastDir; drag.last = y; drag.moved = drag.filmed = true;
-    target = clamp(drag.p + (drag.y - y) / (innerHeight * 0.45), Math.max(0, base - 1), Math.min(LAST, base + 1));
+    target = clamp(drag.p + (drag.y - y) / (innerHeight * 0.45), Math.max(0, base - reach), Math.min(LAST, base + reach));
     begin(); scrub();
   }, { passive: true });
   const release = e => {
@@ -875,9 +891,9 @@ header a, .copy { position: relative; }
     const end = e.changedTouches[0] || {}, dy = drag.y - end.clientY || 0, across = end.clientX === undefined ? 0 : drag.x0 - end.clientX, dx = Math.abs(across);
     if (reduce) {
       const d = Math.sign(dy);
-      if (zoomed()) { /* zoomed in, the finger panned the page */ }
-      else if (dx > 48 && dx > 1.25 * Math.abs(dy)) { if (!reading(dx)) to(Math.round(state.p) + Math.sign(across)); }   // mostly across: to the left on, to the right back
-      else if (Math.abs(dy) > 48 && !drag.could[d > 0 ? 1 : 0]) to(Math.round(state.p) + d);   // mostly up or down; not a swipe that scrolled the text
+      if (zoomed() || drag.side === null) { /* zoomed in, the finger panned the page; or a tap */ }
+      else if (drag.side) { if (dx > 48 && !reading(dx)) to(Math.round(state.p) + Math.sign(across)); }   // across: to the left on, to the right back
+      else if (Math.abs(dy) > 48 && !drag.could[d > 0 ? 1 : 0]) to(Math.round(state.p) + d);   // up or down; not a swipe that scrolled the text
     }
     else if (drag.moved && Math.abs(target - drag.p) > 0.01) { lastDir = Math.sign(target - drag.p); to(landing(commit(drag.side)), 0.7); }
     else if (drag.resume !== null) to(drag.resume, undefined, drag.arrive);   // a tap during a glide: it carries on

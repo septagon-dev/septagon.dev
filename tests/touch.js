@@ -111,6 +111,14 @@ suite("touch", async ({ br, base, ok, group }) => {
       await touch("touchStart", [[370, 600]]); await page.waitForTimeout(1100); await touch("touchEnd", []); await page.waitForTimeout(4000);
       const on = await shown(page); ok("a deep link with a finger resting from before its glide: arrives", t < 1050 && on === "ai", `finger down at ${Math.round(t)} ms, → ${on}`); await ctx.close();
     }
+    { // a resting finger from before a deep link's glide that the system then cancels: the glide carries on at its pace
+      const ctx = await br.newContext(dev), page = await ctx.newPage(), touch = await finger(ctx, page);
+      await page.goto(base + "/#ai", { waitUntil: "load" }); await page.waitForTimeout(600);
+      const t = await page.evaluate(() => performance.now());
+      await touch("touchStart", [[370, 600]]); await page.waitForTimeout(1100); await touch("touchCancel", []); await page.waitForTimeout(600);
+      const mid = await shown(page); await page.waitForTimeout(4000); const on = await shown(page);
+      ok("a deep link with a resting finger, then cancelled: the glide carries on at its pace", t < 1050 && mid !== "ai" && on === "ai", `finger down at ${Math.round(t)} ms, 0.6 s after the cancel on ${mid}, then ${on}`); await ctx.close();
+    }
     { // a finger that then moves takes the film from where it is, and lets go on a figure
       const ctx = await br.newContext(dev), page = await ctx.newPage(), touch = await finger(ctx, page);
       await page.goto(base + "/#ai", { waitUntil: "load" }); await page.waitForTimeout(600); const t = await page.evaluate(() => performance.now()); await touch("touchStart", [[370, 600]]); await page.waitForTimeout(800);
@@ -141,6 +149,13 @@ suite("touch", async ({ br, base, ok, group }) => {
         const on = await shown(page); got.push(`${label} → ${on}${on === want ? "" : " (want " + want + ")"}`); await ctx.close();
       }
       ok("thumb arcs: each thumb, each way, turns the page the way the swipe mostly went", got.every(g => !g.includes("want")), got.join("; "));
+    }
+    { // a right thumb's arc from 63° up (the steepest that is still loose): the film peeks no further than halfway while the
+      // stroke is undecided, so the next chapter is never shown on the way back
+      const ctx = await br.newContext(phone(390, 664)), page = await ctx.newPage(), touch = await finger(ctx, page);
+      await open(page, base + "/#studio"); await watch(page); await stroke(touch, page, arc(390, 206.6, 260)); await page.waitForTimeout(2500);
+      const seq = await watched(page), on = await shown(page);
+      ok("a right thumb's arc to the right from 63° up: goes back, never showing the next chapter on the way", on === "home" && !seq.includes("platformkit"), seq.join(" > ")); await ctx.close();
     }
     { // a long L: 40 px right (past the 36 px that would turn the page), then 240 px up: up wins, by far
       const ctx = await br.newContext(phone(390, 664)), page = await ctx.newPage(), touch = await finger(ctx, page);
@@ -173,18 +188,21 @@ suite("touch", async ({ br, base, ok, group }) => {
     }
     { // On tall text Safari may scroll the text with a stroke's up and down part, one to one with the finger. Done that way
       // here (Chromium locks a stroke that starts across to across, so the test scrolls the text itself, on every move):
-      // a swipe across that drifts turns the page; a stroke that starts across and then reads stays; and text still
-      // coasting from a flick when the finger lands (its last frames arrive after touchstart) does not count as reading.
-      const got = [];
-      for (const [label, moves, coast, want] of [
+      // a swipe across that drifts turns the page; a stroke that starts across and then reads stays; text still coasting
+      // from a flick when the finger lands (its last frames arrive after touchstart) does not count as reading; a diagonal
+      // first step's few pixels do not either; and a right thumb's arc to the right that scrolls the text all the way reads.
+      const got = [], rightArc = arc(390, 216.5, 259.7), arcMoves = rightArc.slice(1).map((q, i) => [q[0] - rightArc[i][0], q[1] - rightArc[i][1]]);
+      for (const [label, moves, coast, want, fromLeft] of [
         ["150 px left, 15 up", Array.from({ length: 30 }, () => [-5, -0.5]), 0, "mobile"],
         ["270 px left, 45 up", Array.from({ length: 18 }, () => [-15, -2.5]), 0, "mobile"],
         ["12 px left, then reads 90 up", [[-12, -2], ...Array.from({ length: 15 }, () => [-2, -6])], 0, "platformkit"],
         ["coasting 30 px, then 150 px left", Array.from({ length: 30 }, () => [-5, 0]), 30, "mobile"],
+        ["9 left 9 up, then 200 px left", [[-9, -9], ...Array.from({ length: 50 }, () => [-4, 0])], 0, "mobile"],
+        ["a right thumb's arc to the right (210 across, 131 up)", arcMoves, 0, "platformkit", true],
       ]) {
         const ctx = await br.newContext(phone(360, 640)); await bigText(ctx); const page = await ctx.newPage(), touch = await finger(ctx, page);
         await open(page, base + "/#platformkit");
-        const p = await page.evaluate(() => { const c = document.querySelector(".chapter.on"), b = c.querySelector(".lede").getBoundingClientRect(); c.scrollTop = 100; return [b.right - 20, Math.max(b.top + 20, 200)]; });
+        const p = await page.evaluate(left => { const c = document.querySelector(".chapter.on"), b = c.querySelector(".lede").getBoundingClientRect(); c.scrollTop = 100; return [left ? b.left + 10 : b.right - 20, Math.max(b.top + 20, 200)]; }, !!fromLeft);
         await page.waitForTimeout(100); let [x, y] = p;
         await touch("touchStart", [p]);
         if (coast) await page.evaluate(n => { document.querySelector(".chapter.on").scrollTop += n; }, coast);
@@ -321,20 +339,34 @@ suite("touch", async ({ br, base, ok, group }) => {
         await touch("touchEnd", []); await page.waitForTimeout(1500); got.push(await shown(page));
       }
       ok("reduced motion: swipes across turn the page (left on, right back); 40 px stays", got.join() === "studio,platformkit,studio,studio", got.join(" → ")); await ctx.close(); }
+    { // reduced motion: a hook keeps its way (60 px up, then 90 px right moves on), as with motion
+      const ctx = await br.newContext(phone(390, 664, { reducedMotion: "reduce" })), page = await ctx.newPage(), touch = await finger(ctx, page);
+      await open(page, base + "/#studio"); let x = 200, y = 450; await touch("touchStart", [[x, y]]);
+      for (let i = 0; i < 12; i++) { y -= 5; await touch("touchMove", [[x, y]]); } for (let i = 0; i < 18; i++) { x += 5; await touch("touchMove", [[x, y]]); }
+      await touch("touchEnd", []); await page.waitForTimeout(1500);
+      const on = await shown(page); ok("reduced motion: a hook (60 px up, then 90 px right) moves on", on === "platformkit", "studio → " + on); await ctx.close();
+    }
     { // reduced motion: a right thumb's arc to the right goes back, as with motion
       const ctx = await br.newContext(phone(390, 664, { reducedMotion: "reduce" })), page = await ctx.newPage(), touch = await finger(ctx, page);
       await open(page, base + "/#studio"); await stroke(touch, page, arc(390, 216.5, 259.7)); await page.waitForTimeout(1500);
       const on = await shown(page); ok("reduced motion: a right thumb's arc to the right goes back", on === "home", "studio → " + on); await ctx.close();
     }
     const big = async () => { const ctx = await br.newContext(phone(360, 640, { reducedMotion: "reduce" })); await bigText(ctx); const page = await ctx.newPage(); return [ctx, page, await finger(ctx, page)]; };
-    { const got = [];
-      for (const scroll of [60, 0]) {
+    { // a stroke that starts across, reads (the text following the finger, as Safari may), then goes 40 px across: it read,
+      // so it stays; the same stroke with the text not scrolling turns the page
+      const got = [];
+      for (const follow of [true, false]) {
         const [ctx, page, touch] = await big(); await open(page, base + "/#platformkit");
-        const p = await page.evaluate(() => { const b = document.querySelector(".chapter.on .lede").getBoundingClientRect(); return [b.right - 20, Math.max(b.top + 20, 200)]; });
-        await touch("touchStart", [p]); for (let i = 1; i <= 20; i++) { await touch("touchMove", [[p[0] - i * 5, p[1] - i * 0.5]]); if (i === 10 && scroll) await page.evaluate(n => { document.querySelector(".chapter.on").scrollTop += n; }, scroll); }
+        const p = await page.evaluate(() => { const c = document.querySelector(".chapter.on"), b = c.querySelector(".lede").getBoundingClientRect(); c.scrollTop = 100; return [b.right - 20, Math.max(b.top + 20, 200)]; });
+        await page.waitForTimeout(100); let [x, y] = p; const top = 100;
+        await touch("touchStart", [p]);
+        for (const [dx, dy] of [[-12, -2], ...Array.from({ length: 15 }, () => [-3, -5]), ...Array.from({ length: 10 }, () => [-4, 0])]) {   // never twice as far up as across
+          x += dx; y += dy; await touch("touchMove", [[x, y]]);
+          await page.evaluate(v => { document.querySelector(".chapter.on").scrollTop = v; }, follow ? top + (p[1] - y) : top);
+        }
         await touch("touchEnd", []); await page.waitForTimeout(1200); got.push(await shown(page)); await ctx.close();
       }
-      ok("reduced motion, text at 170%: a swipe across while the text scrolled 60 px reads; without, it turns the page", got.join() === "platformkit,mobile", got.join(", ")); }
+      ok("reduced motion, text at 170%: a stroke that read stays; the same with the text still turns the page", got.join() === "platformkit,mobile", got.join(", ")); }
     { const [ctx, page, touch] = await big(); await open(page, base + "/#platformkit");
       const p = await page.evaluate(() => { const b = document.querySelector(".chapter.on .lede").getBoundingClientRect(); return [b.left + 20, b.top + 10]; });
       await touch("touchStart", [p]); for (let d = 10; d <= 90; d += 10) await touch("touchMove", [[p[0], p[1] - d]]); await touch("touchEnd", []); await page.waitForTimeout(1200);
