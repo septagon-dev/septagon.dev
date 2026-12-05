@@ -849,9 +849,11 @@ header a, .copy { position: relative; }
     // (a long L); a hook keeps its way. One that began neither way clearly (a thumb's arc) follows whichever way leads by a
     // quarter: a right thumb's swipe to the right starts steeply up and still goes back.
     // A loose stroke that turns clearly one way (two to one, 48 px) is no longer loose. With reduced motion the same rules
-    // decide the way, by the finger's travel (up or down on text that can scroll that way carries nothing, as the text
-    // holds the film with motion), and the release moves the film.
-    const held = !reduce ? Math.abs(target - drag.p) : drag.side ? ax / (innerWidth * 0.45) : drag.on === c && drag.could[y < drag.y0 ? 1 : 0] ? 0 : ay / (innerHeight * 0.45);
+    // decide the way, by the finger's travel as the film would take it (not past the first or last chapter; up or down on
+    // text that could scroll that way carries nothing, as the text holds the film with motion while it can scroll), and
+    // the release moves the film.
+    const travel = (d, span) => Math.abs(clamp(drag.p + d / (span * 0.45), 0, LAST) - drag.p);
+    const held = !reduce ? Math.abs(target - drag.p) : drag.side ? travel(drag.x0 - x, innerWidth) : drag.on === c && drag.could[y < drag.y0 ? 1 : 0] ? 0 : travel(drag.y0 - y, innerHeight);
     const was = drag.side, side = steer(ax, ay, held);
     if (side !== was) { drag.side = side; if (side) drag.x = drag.x0; else drag.y = drag.y0; }
     if (drag.loose && Math.max(ax, ay) >= 48 && (ax > 2 * ay || ay > 2 * ax)) drag.loose = false;
@@ -859,7 +861,9 @@ header a, .copy { position: relative; }
     // A loose stroke whose two ways disagree (up and to the right, down and to the left: one moves on, the other goes back)
     // can turn round at the switch, so its film peeks no further than just short of the next chapter's text; the release
     // takes it the rest of the way. Up and to the left (a left thumb's arc to the left) moves on either way, and follows.
-    const reach = drag.loose && (drag.y0 - y) * (drag.x0 - x) < 0 ? 0.45 : 1;
+    // Only from near a figure: a finger that lands mid-glide, past the cap, would be pinned behind where it picked the film
+    // up, and the release would go against the finger.
+    const reach = drag.loose && (drag.y0 - y) * (drag.x0 - x) < 0 && Math.abs(drag.p - base) < 0.25 ? 0.45 : 1;
     if (drag.side) {
       if (!drag.moved && !drag.filmed && busy()) { glide.kill(); glide = null; base = Math.round(state.p); drag.p = target = state.p; drag.x = x; }   // a glide began under the resting finger
       drag.moved = drag.filmed = true;

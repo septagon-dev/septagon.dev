@@ -150,12 +150,27 @@ suite("touch", async ({ br, base, ok, group }) => {
       }
       ok("thumb arcs: each thumb, each way, turns the page the way the swipe mostly went", got.every(g => !g.includes("want")), got.join("; "));
     }
-    { // a right thumb's arc from 62° up (near the steepest that is still loose): the film peeks no further than halfway while the
-      // stroke is undecided, so the next chapter is never shown on the way back
+    { // a right thumb's arc from 62° up (near the steepest that is still loose): while the stroke is undecided the film peeks
+      // no further than just short of the next chapter's text, so that text never shows, frame by frame, on the way back
       const ctx = await br.newContext(phone(390, 664)), page = await ctx.newPage(), touch = await finger(ctx, page);
-      await open(page, base + "/#studio"); await watch(page); await stroke(touch, page, arc(390, 208, 260)); await page.waitForTimeout(2500);
-      const seq = await watched(page), on = await shown(page);
-      ok("a right thumb's arc to the right from 62° up: goes back, never showing the next chapter on the way", on === "home" && !seq.includes("platformkit"), seq.join(" > ")); await ctx.close();
+      await open(page, base + "/#studio");
+      await page.evaluate(() => { window.__next = 0; const pk = document.getElementById("platformkit"); const loop = () => { if (pk.style.visibility === "visible") window.__next++; window.__raf2 = requestAnimationFrame(loop); }; loop(); });
+      await stroke(touch, page, arc(390, 208, 260)); await page.waitForTimeout(2500);
+      const frames = await page.evaluate(() => { cancelAnimationFrame(window.__raf2); return window.__next; }), on = await shown(page);
+      ok("a right thumb's arc to the right from 62° up: goes back; the next chapter's text never shows on the way", on === "home" && frames === 0, `→ ${on}, Platformkit's text shown in ${frames} frames`); await ctx.close();
+    }
+    { // two right-thumb arcs back in quick succession: the second lands while the first's glide is still near halfway; it
+      // must not be pinned behind where it picked the film up (and so go forward); tried at several gaps after the lift
+      const got = [];
+      for (const gap of [40, 70, 100, 130, 160]) {
+        const ctx = await br.newContext(phone(390, 664)), page = await ctx.newPage(), touch = await finger(ctx, page), pts = arc(390, 216.5, 259.7);
+        await open(page, base + "/#platformkit");
+        await touch("touchStart", [pts[0]]); for (const q of pts.slice(1)) { await touch("touchMove", [q]); await page.waitForTimeout(16); }
+        await page.waitForTimeout(500); await touch("touchEnd", []); await page.waitForTimeout(gap);
+        await touch("touchStart", [pts[0]]); for (const q of pts.slice(1)) { await touch("touchMove", [q]); await page.waitForTimeout(16); }
+        await touch("touchEnd", []); await page.waitForTimeout(3000); got.push(`${gap} ms: ${await shown(page)}`); await ctx.close();
+      }
+      ok("two right-thumb arcs back in quick succession: never forward", got.every(g => !g.endsWith("platformkit") && !g.endsWith("mobile")), got.join("; "));
     }
     { // a long L: 40 px right (past the 36 px that would turn the page), then 240 px up: up wins, by far
       const ctx = await br.newContext(phone(390, 664)), page = await ctx.newPage(), touch = await finger(ctx, page);
@@ -342,6 +357,12 @@ suite("touch", async ({ br, base, ok, group }) => {
       for (let i = 0; i < 10; i++) { x += 4; await touch("touchMove", [[x, y]]); } for (let i = 0; i < 14; i++) { y -= 5; await touch("touchMove", [[x, y]]); }
       await touch("touchEnd", []); await page.waitForTimeout(1500);
       const on = await shown(page); ok("reduced motion: 40 px right, then 70 px up, goes back, as with motion", on === "home", "studio → " + on); await ctx.close(); }
+    { // at the first chapter there is nothing back to go to, as the film cannot go below it: 60 px right, then 130 px up, moves on
+      const ctx = await br.newContext(phone(390, 664, { reducedMotion: "reduce" })), page = await ctx.newPage(), touch = await finger(ctx, page);
+      await open(page, base + "/"); let x = 150, y = 500; await touch("touchStart", [[x, y]]);
+      for (let i = 0; i < 12; i++) { x += 5; await touch("touchMove", [[x, y]]); } for (let i = 0; i < 26; i++) { y -= 5; await touch("touchMove", [[x, y]]); }
+      await touch("touchEnd", []); await page.waitForTimeout(1500);
+      const on = await shown(page); ok("reduced motion at Home: 60 px right, then 130 px up, moves on, as with motion", on === "studio", "home → " + on); await ctx.close(); }
     { // reduced motion: a hook keeps its way (60 px up, then 90 px right moves on), as with motion
       const ctx = await br.newContext(phone(390, 664, { reducedMotion: "reduce" })), page = await ctx.newPage(), touch = await finger(ctx, page);
       await open(page, base + "/#studio"); let x = 200, y = 450; await touch("touchStart", [[x, y]]);
