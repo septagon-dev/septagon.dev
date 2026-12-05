@@ -721,7 +721,7 @@ html:not(.js) .steps { display: none; }
   addEventListener("touchstart", e => {
     if (e.touches.length > 1) { if (drag) { drag = null; to(Math.round(state.p), 0.5); } return; }
     const y = e.touches[0].clientY, resume = busy() ? Math.round(target) : null;
-    if (glide) glide.kill();                                             // the finger holds the film where it is
+    if (glide) glide.kill(); peeking = false;                            // the finger holds the film where it is
     drag = { y, p: state.p, last: y, onText: chapters[shown].contains(e.target), moved: false, resume };
     base = Math.round(state.p); target = state.p;
   }, { passive: true });
