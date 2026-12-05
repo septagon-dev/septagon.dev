@@ -17,9 +17,11 @@ function playwright() {
 // test a deployed site instead.
 function args(argv = process.argv.slice(2)) {
   const o = { only: [], ref: null, url: null };
+  const value = i => { const v = argv[i + 1]; if (!v || v.startsWith("--")) { console.error(`${argv[i]} needs a value`); process.exit(2); } return v; };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === "--ref") o.ref = argv[++i];
-    else if (argv[i] === "--url") o.url = argv[++i].replace(/\/$/, "");
+    if (argv[i] === "--ref") o.ref = value(i++);
+    else if (argv[i] === "--url") o.url = value(i++).replace(/\/$/, "");
+    else if (argv[i].startsWith("--")) { console.error(`unknown option ${argv[i]}`); process.exit(2); }
     else o.only.push(...argv[i].split(",").filter(Boolean));
   }
   o.run = name => !o.only.length || o.only.includes(name);
@@ -34,7 +36,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 function serve(ref) {
   const index = ref ? execFileSync("git", ["-C", ROOT, "show", `${ref}:index.html`]) : null;
   const server = http.createServer((req, res) => {
-    let p = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+    let p; try { p = decodeURIComponent(new URL(req.url, "http://localhost").pathname); } catch { res.writeHead(400); return res.end(); }
     if (p.endsWith("/")) p += "index.html";
     if (index && p === "/index.html") { res.writeHead(200, { "content-type": TYPES[".html"] }); return res.end(index); }
     const f = path.join(ROOT, path.normalize(p));
@@ -59,11 +61,15 @@ async function suite(name, body) {
   let passed = 0, failed = 0;
   const ok = (test, pass, info = "") => { pass ? passed++ : failed++; console.log(`${pass ? "PASS" : "FAIL"}  ${test}${info ? `  (${info})` : ""}`); };
   console.log(`${name}: ${o.url || "local"}${o.ref ? ` at ${o.ref}` : ""}`);
-  // a group that throws fails on its own; the others still run
-  const group = async (g, fn) => { if (!o.run(g)) return; try { await fn(); } catch (e) { failed++; console.log(`FAIL  ${g} stopped: ${e.message.split("\n")[0]}`); } };
-  try { await body({ br, base: srv.base, ok, run: o.run, only: o.only, group }); }
+  // a group that throws fails on its own; the others still run. Every name a suite knows is declared, so a name asked
+  // for that matches nothing fails instead of passing with nothing run.
+  const known = new Set(), declare = n => known.add(n);
+  const group = async (g, fn) => { declare(g); if (!o.run(g)) return; try { await fn(); } catch (e) { failed++; console.log(`FAIL  ${g} stopped: ${e.message.split("\n")[0]}`); } };
+  try { await body({ br, base: srv.base, ok, run: o.run, only: o.only, group, declare }); }
   catch (e) { failed++; console.log(`FAIL  ${name} stopped: ${e.message.split("\n")[0]}`); }
   finally { await br.close(); srv.close(); }
+  const unknown = o.only.filter(n => !known.has(n));
+  if (unknown.length) { failed++; console.log(`FAIL  no test is named ${unknown.join(", ")} (known: ${[...known].join(" ")})`); }
   console.log(`${name}: ${passed} passed, ${failed} failed`);
   if (failed) process.exitCode = 1;
 }
@@ -89,8 +95,23 @@ async function slowDrag(touch, page, x, y, dy, step = 3) {
   await touch("touchEnd", []);
 }
 
-const shown = page => page.evaluate(() => document.querySelector(".chapter.on").id);
-const go = async (page, id, wait = 2700) => { await page.evaluate(h => { location.hash = h; }, id); await page.waitForTimeout(wait); };
+const shown = page => page.evaluate(() => document.querySelector(".chapter.on")?.id ?? null);
+// Waits until the film rests: the chapter is `id` and two screenshots of the figure 150 ms apart are the same. Fixed
+// waits are as long as a deep link's glide (1.1 s, then up to 2.8 s), so on a slow machine a test would start mid-glide.
+async function settled(page, id, timeout = 10000) {
+  const t0 = Date.now(); let prev = null;
+  for (;;) {
+    const on = await shown(page), shot = (await page.locator(".art").screenshot()).toString("base64");
+    if ((!id || on === id) && shot === prev) return;
+    if (Date.now() - t0 > timeout) throw new Error(`the film did not come to rest${id ? " on " + id : ""} within ${timeout} ms (on ${on})`);
+    prev = shot; await page.waitForTimeout(150);
+  }
+}
+// Loads a page (base + "/" or base + "/#chapter") afresh, and waits for the film to rest on that chapter. (A goto that
+// changes only the #hash of the current URL would not reload: the film would carry on from before.)
+const open = async (page, url) => { await page.goto("about:blank"); await page.goto(url, { waitUntil: "load" }); const h = new URL(url).hash; await settled(page, h ? h.slice(1) : "home"); };
+// Moves to a chapter by its hash; waits for the film to rest there, or a fixed time to act mid-glide.
+const go = async (page, hash, wait) => { await page.evaluate(h => { location.hash = h; }, hash); if (wait === undefined) await settled(page, hash.slice(1)); else await page.waitForTimeout(wait); };
 
 // The chapters shown, in order, while something happens: a return to the one before last is a flip back.
 const watch = page => page.evaluate(() => {
@@ -103,7 +124,7 @@ const flipped = seq => seq.some((s, i) => i > 1 && s === seq[i - 2]);
 async function figures(br, base, w, h, big = false) {
   const ctx = await br.newContext({ ...phone(w, h), reducedMotion: "reduce" }); if (big) await bigText(ctx);
   const page = await ctx.newPage(), refs = {};
-  for (const id of CHAPTERS) { await page.goto(`${base}/#${id}`, { waitUntil: "load" }); await page.waitForTimeout(700); refs[id] = (await page.locator(".art").screenshot()).toString("base64"); }
+  for (const id of CHAPTERS) { await open(page, `${base}/#${id}`); refs[id] = (await page.locator(".art").screenshot()).toString("base64"); }
   await ctx.close(); return refs;
 }
 // Pixels that differ by more than `by` (default 24) in a channel. The same figure reached from the other side differs by a
@@ -123,4 +144,4 @@ async function figure(page, refs) {
   return "between";
 }
 
-module.exports = { ROOT, CHAPTERS, args, serve, browser, suite, phone, desktop, bigText, finger, slowDrag, shown, go, watch, watched, flipped, figures, differ, figure };
+module.exports = { ROOT, CHAPTERS, args, serve, browser, suite, phone, desktop, bigText, finger, slowDrag, shown, settled, open, go, watch, watched, flipped, figures, differ, figure };
