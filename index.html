@@ -226,6 +226,22 @@ html:not(.js) .steps { display: none; }
   .actions { gap: 8px 20px; }
   .steps { padding-block: 8px 10px; }
 }
+/* A phone's split screen (narrow and very short): a smaller figure, tighter type, no hint line. */
+@media (max-width: 480px) and (max-height: 440px) {
+  header { padding-block: 6px; }
+  .art { width: min(40vw, 18vh, 120px); width: min(40vw, 18svh, 120px); }
+  .js .chapter { gap: 6px; padding-block: 0 8px; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1.3rem; }
+  .lede { font-size: .86rem; line-height: 1.4; }
+  .button { padding: 7px 15px; font-size: .92rem; }
+  .steps { padding-block: 6px 8px; }
+  .steps .hint { display: none; }
+}
+/* Tablets upright: the text column centred under the figure, at a reading width. */
+@media (orientation: portrait) and (min-width: 600px) and (max-width: 820px), (max-aspect-ratio: 4/5) and (min-width: 600px) {
+  .chapters { justify-self: center; width: min(100%, 36rem); }
+}
 /* Landscape and short (phones on their side, small laptop windows): two compact columns. */
 @media (orientation: landscape) and (min-width: 481px) and (max-height: 560px) {
   header { padding-block: 10px; }
@@ -239,7 +255,7 @@ html:not(.js) .steps { display: none; }
   .actions { margin-top: 0; gap: 10px 22px; }
   .button { padding: 10px 18px; }
   .steps { padding-block: 8px 10px; }
-  .steps .hint { display: none; }
+  .steps .hint, .steps .legal { display: none; }                     /* one line of chapter names, notch or not */
 }
 /* Sideways in a phone's browser (its bars leave 280 to 360 px): a wider text column, tighter type. */
 @media (orientation: landscape) and (min-width: 481px) and (max-height: 360px) {
