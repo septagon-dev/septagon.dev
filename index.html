@@ -249,7 +249,8 @@ html:not(.js) .steps { display: none; }
    so each takes a tap of about 44 px without moving anything. Spaced so neighbours' margins do not overlap. */
 header a, .copy { position: relative; }
 .steps > a::before, header a::before, .copy::before { content: ""; position: absolute; inset: -12px -9px; }
-.steps > a::before { inset: -8px -9px -7px; }   /* within the row's padding in every tier, or the page could scroll */
+.steps > a::before { inset: -8px -9px -7px; }   /* 7 px down stays within the row's bottom padding in every tier, so the page
+   cannot scroll; 8 px up reaches at most 3 px above the row in the tightest tiers */
 .copy::before { inset: -6px 0; }           /* 60 px wide already; taller only, within the chapter's padding, or it would scroll */
 @media (max-width: 640px) and (min-width: 340px) { .steps { column-gap: 26px; } .steps > a::before { inset: -8px -13px -7px; } }
 /* the figure's square is held from the first paint, so the text does not drop when the film is built */
@@ -285,6 +286,17 @@ header a, .copy { position: relative; }
 }
 @media (orientation: landscape) and (min-width: 480.02px) and (max-height: 560px) and (max-width: 760px), (orientation: landscape) and (min-width: 480.02px) and (max-height: 360px) {
   .steps a { font-size: 0; gap: 0; } .steps a span { font-size: .82rem; } .steps { gap: 8px 26px; } .steps > a::before { inset: -8px -13px -7px; } .steps .legal { display: none; }
+}
+/* Without JavaScript nothing marks a mouse: hover only where the device can hover (a touch screen would keep it
+   stuck after a tap). Same specificity as the rules above. */
+@media (hover: hover) {
+  :where(html:not(.js)) header nav a:hover { color: var(--ink); }
+  :where(html:not(.js)) .button:hover { transform: translateY(-1px); box-shadow: 0 12px 32px -14px rgba(44, 95, 212, .6); gap: 10px; padding-right: 20px; }
+  :where(html:not(.js)) .button:hover svg { width: 16px; opacity: 1; }
+  :where(html:not(.js)) .link:hover { background-size: 100% 1px, 100% 1px; color: var(--blue); }
+  :where(html:not(.js)) .copy:hover { color: var(--ink); border-color: var(--ink); }
+  :where(html:not(.js)) #contact h2 .w:hover { background-size: 100% .3em; }
+  :where(html:not(.js)) .steps a:hover { color: var(--ink); }
 }
 </style>
 </head>
@@ -418,7 +430,7 @@ header a, .copy { position: relative; }
     };
     try { await navigator.clipboard.writeText(copy.dataset.mail); say("Copied — talk soon", "Copied", "✓"); copy.classList.add("done"); status.textContent = "Email address copied."; copied(); }
     catch { const r = document.createRange(); r.selectNodeContents(document.getElementById("mail")); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-      say("Selected"); status.textContent = "Email address selected; copy it with your keyboard."; }
+      say("Selected", "Copy"); copy.classList.remove("done"); status.textContent = "Email address selected; copy it with your keyboard."; }
     clearTimeout(copyTimer);
     copyTimer = setTimeout(() => { copy.textContent = "Copy"; copy.classList.remove("done"); }, 2600);
   });
@@ -451,19 +463,23 @@ header a, .copy { position: relative; }
       else { refocus = true; if (lost) document.activeElement.blur(); }
     }
   };
+  // The chapter the visitor came for, read before the film starts (it rewrites the address as it shows chapters), and
+  // whether the film failed: if it throws once started, everything it left running stands still from then on.
+  const startHash = location.hash; let failed = false;
   const plain = () => {                                              // without the film: the logo still, the chapters switch
     window.septagonReady = true;
     still.style.display = "block";
-    let at = Math.max(0, chapters.findIndex(c => "#" + c.id === location.hash));
+    let at = Math.max(0, chapters.findIndex(c => "#" + c.id === startHash));
     setChapter(at);
     document.addEventListener("click", e => { const a = e.target.closest("[data-go]"); if (a) { e.preventDefault(); const was = chapters[at]; setChapter(at = +a.dataset.go); if (was !== chapters[at]) was.scrollTop = 0; } });
   };
   if (!gsap || !window.MorphSVGPlugin) return plain();
   try { film(); } catch (err) {
-    console.error(err);
+    console.error(err); failed = true;
     document.documentElement.classList.remove("film");
     document.getElementById("origami").style.display = "none";
-    chapters.forEach(c => { c.style.visibility = ""; c.querySelectorAll("*").forEach(n => { n.style.opacity = ""; n.style.transform = ""; }); });
+    const undo = n => ["opacity", "transform", "visibility", "translate", "rotate", "textShadow"].forEach(k => { n.style[k] = ""; });
+    chapters.forEach(c => { undo(c); c.querySelectorAll("*").forEach(undo); });
     plain();
   }
 
@@ -663,6 +679,7 @@ header a, .copy { position: relative; }
 
   let shown = -1, queued = false, litKey = "";
   function apply(p) {
+    if (failed) return;                                                // the film failed as it started: the plain page stays as it is
     const g = SEGS.find(x => p <= x.t0 + x.L + 1e-9) || SEGS[SEGS.length - 1], { from, into } = g, local = (p - g.t0) / g.L;
     const u = IDS.map(i => clamp((local - g.start[i]) / g.dur[i], 0, 1));
     const atLogo = p < 0.01, atMail = Math.abs(p - LAST) < 0.05, writes = [];
@@ -732,6 +749,7 @@ header a, .copy { position: relative; }
   let arrive = null;                                                  // what to do on arrival (a link's focus), kept for a resumed glide
   let holdArmed = false, holdMail = -1e9;                              // the envelope's hold (see the figure's clicks below)
   function to(p, duration = travel(state.p, p), done) {
+    if (failed) return;
     p = clamp(p, 0, LAST);
     if (glide) { glide.kill(); glide = null; }
     peeking = false; target = base = p; clearTimeout(settle); arrive = done || null;
@@ -773,7 +791,7 @@ header a, .copy { position: relative; }
 
   // ---------- moving through: scrolling and dragging scrub the film; letting go settles in the direction moved ----------
   let settle = 0, lastDir = 0, wheelLock = 0;
-  const scrub = () => { if (glide) glide.kill(); peeking = false; glide = gsap.to(state, { p: target, duration: 0.45, ease: "power2.out", onUpdate: show }); };
+  const scrub = () => { if (failed) return; if (glide) glide.kill(); peeking = false; glide = gsap.to(state, { p: target, duration: 0.45, ease: "power2.out", onUpdate: show }); };
   const landing = (min = 0.12) => { const d = target - base; return Math.abs(d) <= min ? Math.round(base) : lastDir > 0 ? Math.ceil(target - 1e-6) : lastDir < 0 ? Math.floor(target + 1e-6) : Math.round(target); };
   const settleSoon = () => { clearTimeout(settle); settle = setTimeout(() => to(landing(), 0.7), 160); };
   addEventListener("wheel", e => {
@@ -880,6 +898,7 @@ header a, .copy { position: relative; }
     };
     // By itself it goes round once, through every word and back to "terms", then stays still (no endless motion).
     const timer = setInterval(() => {
+      if (failed) return clearInterval(timer);
       if (shown !== AI || busy() || Math.abs(state.p - AI) > 0.01 || document.hidden || turning) return;
       turn(); if (++rounds >= WORDS.length) clearInterval(timer);
     }, 2600);
@@ -887,10 +906,10 @@ header a, .copy { position: relative; }
 
   // ---------- small answers to the pointer and the keyboard ----------
   const hover = (node, on, off) => {
-    node.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") on(); });
-    node.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") off(); });
-    node.addEventListener("focus", () => { if (node.matches(":focus-visible")) on(); });
-    node.addEventListener("blur", off);
+    node.addEventListener("pointerenter", e => { if (!failed && e.pointerType === "mouse") on(); });
+    node.addEventListener("pointerleave", e => { if (!failed && e.pointerType === "mouse") off(); });
+    node.addEventListener("focus", () => { if (!failed && node.matches(":focus-visible")) on(); });
+    node.addEventListener("blur", () => { if (!failed) off(); });
   };
   if (!reduce) {
     // a piece under the pointer rises a little, and its label with it
@@ -917,8 +936,8 @@ header a, .copy { position: relative; }
                                   () => gsap.to(answer, { v: 0, duration: 0.42, ease: "power2.inOut", overwrite: "auto", onUpdate: redraw })));
     // ---------- the text answers the mouse, each chapter in the manner of its subject ----------
     const mouse = (node, move, leave) => {
-      node.addEventListener("pointermove", e => { if (e.pointerType === "mouse") move(e); });
-      node.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") leave(e); });
+      node.addEventListener("pointermove", e => { if (!failed && e.pointerType === "mouse") move(e); });
+      node.addEventListener("pointerleave", e => { if (!failed && e.pointerType === "mouse") leave(e); });
     };
     const heading = id => document.querySelector(`#${id} h1, #${id} h2`), wordsOf = h => [...h.querySelectorAll(".w")];
     // Septagon: the words drift away from the pointer, like the pieces coming apart, and settle back
