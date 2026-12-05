@@ -1,0 +1,206 @@
+// The film under a finger: drags, taps and swipes on a phone always end on a figure, on the chapter they meant.
+// Groups: drags reading backward glides deeplink gestures mail reduced.
+// Run: node tests/touch.js [group ...] [--ref <git ref>] [--url <base>]
+"use strict";
+const { suite, phone, desktop, bigText, finger, slowDrag, shown, go, watch, watched, flipped, figures, figure, CHAPTERS } = require("./lib");
+
+// Clicks on mail links, after every handler has run: "held" (default prevented) or "opened".
+const mailSpy = () => document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest('a[href^="mailto:"]');
+  if (a) setTimeout(() => { (window.__mail = window.__mail || []).push(e.defaultPrevented ? "held" : "opened"); }, 0);
+}, true);
+
+suite("touch", async ({ br, base, ok, group }) => {
+  // A slow drag that starts on a chapter's text used to flip back at the halfway point, and one let go just past it left
+  // the film between two figures (the text-scroll test counted lines still sliding in).
+  await group("drags", async () => {
+    const refs = await figures(br, base, 375, 548), ctx = await br.newContext(phone(375, 548)), page = await ctx.newPage(), touch = await finger(ctx, page), bad = [];
+    for (const frac of [0.8, 0.62]) for (let k = 0; k < 6; k++) {
+      await page.goto(`${base}/${k ? "#" + CHAPTERS[k] : ""}`, { waitUntil: "load" }); await page.waitForTimeout(k ? 3800 : 2200);
+      const [x, y] = await page.evaluate(() => { const b = document.querySelector(".chapter.on .lede").getBoundingClientRect(); return [Math.round(b.left + 30), Math.round(b.top + b.height / 2)]; });
+      await watch(page); await slowDrag(touch, page, x, y, -Math.round(548 * 0.45 * frac)); await page.waitForTimeout(2500);
+      const seq = await watched(page), on = await shown(page), fig = await figure(page, refs);
+      if (on !== CHAPTERS[k + 1] || fig !== on || flipped(seq)) bad.push(`${frac} of a chapter from ${CHAPTERS[k]}: on ${on}, figure ${fig}${flipped(seq) ? ", flipped " + seq.join(">") : ""}`);
+    }
+    ok("slow drags on the text, from each chapter: the next figure, no flip back (375x548)", !bad.length, bad.join("; "));
+    await ctx.close();
+  });
+  // With larger text every chapter is taller than its place: one swipe reads to the end of the text (the film stays),
+  // the next moves on, and never flips back when the next chapter is also taller than its place.
+  await group("reading", async () => {
+    const refs = await figures(br, base, 360, 640, true), ctx = await br.newContext(phone(360, 640)); await bigText(ctx);
+    const page = await ctx.newPage(), touch = await finger(ctx, page), bad = [];
+    for (let k = 0; k < 6; k++) {
+      await page.goto(`${base}/#${CHAPTERS[k]}`, { waitUntil: "load" }); await page.waitForTimeout(3600);
+      const [x, y, over] = await page.evaluate(() => { const c = document.querySelector(".chapter.on"), r = c.getBoundingClientRect(); return [r.left + 30, Math.round(r.bottom - 40), c.scrollHeight - c.clientHeight]; });
+      await slowDrag(touch, page, x, y, -Math.min(over + 30, y - 30), 6); await page.waitForTimeout(900);
+      await page.evaluate(() => { const c = document.querySelector(".chapter.on"); c.scrollTop = c.scrollHeight; }); await page.waitForTimeout(300);
+      const still = await shown(page);
+      await watch(page); await slowDrag(touch, page, x, y, -Math.round(640 * 0.45 * 0.8)); await page.waitForTimeout(2600);
+      const seq = await watched(page), on = await shown(page), fig = await figure(page, refs);
+      if (over <= 0) bad.push(`${CHAPTERS[k]} not taller than its place`);
+      if (still !== CHAPTERS[k] || on !== CHAPTERS[k + 1] || fig !== on || flipped(seq)) bad.push(`${CHAPTERS[k]}: reading left it on ${still}, then on ${on}, figure ${fig}${flipped(seq) ? ", flipped " + seq.join(">") : ""}`);
+    }
+    ok("text at 170%: a swipe reads to the end, the next moves on, no flip back (360x640)", !bad.length, bad.join("; "));
+    await ctx.close();
+  });
+  await group("backward", async () => {
+    const refs = await figures(br, base, 390, 664), ctx = await br.newContext(phone(390, 664)), page = await ctx.newPage(), touch = await finger(ctx, page), bad = [];
+    for (let k = 6; k >= 1; k--) {
+      await page.goto(`${base}/#${CHAPTERS[k]}`, { waitUntil: "load" }); await page.waitForTimeout(3800);
+      const [x, y] = await page.evaluate(() => { const b = document.querySelector(".chapter.on .lede").getBoundingClientRect(); return [b.left + 20, b.top + 6]; });
+      await watch(page); await slowDrag(touch, page, x, y, Math.round(664 * 0.45 * 0.62)); await page.waitForTimeout(2500);
+      const seq = await watched(page), on = await shown(page), fig = await figure(page, refs);
+      if (on !== CHAPTERS[k - 1] || fig !== on || flipped(seq)) bad.push(`from ${CHAPTERS[k]}: on ${on}, figure ${fig}`);
+    }
+    ok("slow drags down on the text: the previous figure", !bad.length, bad.join("; "));
+    await ctx.close();
+  });
+  await group("glides", async () => {
+    const refs = await figures(br, base, 390, 664), dev = phone(390, 664);
+    { // a tap during a glide lets it carry on
+      const ctx = await br.newContext(dev), page = await ctx.newPage(), touch = await finger(ctx, page);
+      await page.goto(base + "/", { waitUntil: "load" }); await page.waitForTimeout(2000); await go(page, "#mobile", 450);
+      await touch("touchStart", [[370, 600]]); await page.waitForTimeout(120); await touch("touchEnd", []); await page.waitForTimeout(4000);
+      const on = await shown(page), fig = await figure(page, refs); ok("a tap during a glide: it carries on", on === "mobile" && fig === "mobile", `on ${on}, figure ${fig}`); await ctx.close();
+    }
+    { // a tap on the figure during a glide steps on from where the glide was heading
+      const ctx = await br.newContext(dev), page = await ctx.newPage();
+      await page.goto(base + "/", { waitUntil: "load" }); await page.waitForTimeout(2000); await go(page, "#mobile", 500);
+      const b = await page.locator(".art").boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(4500);
+      const on = await shown(page); ok("a tap on the figure mid-glide: one past the destination", on === "infrastructure", "gliding to mobile, tapped → " + on); await ctx.close();
+    }
+    { // a drag that starts mid-glide and comes back to where it began still ends on a figure
+      const ctx = await br.newContext(dev), page = await ctx.newPage(), touch = await finger(ctx, page), got = [];
+      for (const wait of [300, 600, 900]) {
+        await page.goto(base + "/", { waitUntil: "load" }); await page.waitForTimeout(2000); await go(page, "#platformkit", wait);
+        await touch("touchStart", [[370, 600]]);
+        for (const y of [590, 580, 570, 580, 590, 600]) { await touch("touchMove", [[370, y]]); await page.waitForTimeout(16); }
+        await touch("touchEnd", []); await page.waitForTimeout(3500); got.push(`${wait} ms: ${await figure(page, refs)}`);
+      }
+      ok("a drag from mid-glide, out and back: ends on a figure", !got.some(g => g.includes("between")), got.join("; ")); await ctx.close();
+    }
+    { // a drag out 40 px and back to within 2 px, from rest, rests on its figure
+      const ctx = await br.newContext(dev), page = await ctx.newPage(), touch = await finger(ctx, page);
+      await page.goto(base + "/#studio", { waitUntil: "load" }); await page.waitForTimeout(3800);
+      await touch("touchStart", [[370, 500]]); for (const y of [490, 480, 470, 460, 470, 480, 490, 498]) { await touch("touchMove", [[370, y]]); await page.waitForTimeout(16); }
+      await touch("touchEnd", []); await page.waitForTimeout(2000);
+      const fig = await figure(page, refs); ok("a drag out 40 px and back: rests on its figure", fig === "studio", "figure " + fig); await ctx.close();
+    }
+    { // a tap that wobbles 1 px on text that scrolls, during a glide, still lets it carry on
+      const ctx = await br.newContext(phone(360, 640)); await bigText(ctx); const page = await ctx.newPage(), touch = await finger(ctx, page);
+      await page.goto(base + "/", { waitUntil: "load" }); await page.waitForTimeout(2000); await go(page, "#mobile", 1300);
+      const p = await page.evaluate(() => { const b = document.querySelector(".chapter.on .lede").getBoundingClientRect(); return [b.left + 20, b.top + 6]; });
+      await touch("touchStart", [p]); await touch("touchMove", [[p[0], p[1] - 1]]); await touch("touchEnd", []); await page.waitForTimeout(4000);
+      const on = await shown(page); ok("a 1 px wobble on scrollable text mid-glide: carries on", on === "mobile", "→ " + on); await ctx.close();
+    }
+  });
+  await group("deeplink", async () => {
+    const refs = await figures(br, base, 390, 664), dev = phone(390, 664);
+    { // a finger resting on the screen when a deep link's glide starts does not stop it
+      const ctx = await br.newContext(dev), page = await ctx.newPage(), touch = await finger(ctx, page);
+      await page.goto(base + "/#ai", { waitUntil: "load" }); await page.waitForTimeout(600);
+      await touch("touchStart", [[370, 600]]); await page.waitForTimeout(1100); await touch("touchEnd", []); await page.waitForTimeout(4000);
+      const on = await shown(page); ok("a deep link with a finger resting: arrives", on === "ai", "→ " + on); await ctx.close();
+    }
+    { // a finger that then moves takes the film from where it is, and lets go on a figure
+      const ctx = await br.newContext(dev), page = await ctx.newPage(), touch = await finger(ctx, page);
+      await page.goto(base + "/#ai", { waitUntil: "load" }); await page.waitForTimeout(600); await touch("touchStart", [[370, 600]]); await page.waitForTimeout(800);
+      const grabbed = await shown(page);
+      for (let d = 3; d <= 30; d += 3) { await touch("touchMove", [[370, 600 - d]]); await page.waitForTimeout(16); }
+      await touch("touchEnd", []); await page.waitForTimeout(3000);
+      const on = await shown(page), fig = await figure(page, refs), i0 = CHAPTERS.indexOf(grabbed), i1 = CHAPTERS.indexOf(on);
+      ok("a deep link grabbed mid-glide: rests on a figure near where it was grabbed", fig === on && i1 >= i0 && i1 <= i0 + 2, `grabbed at ${grabbed}, rests on ${on}, figure ${fig}`); await ctx.close();
+    }
+  });
+  await group("gestures", async () => {
+    { // sideways is not the film's; a thumb's arc that ends vertical is
+      const out = [];
+      for (const [label, dx0, dy0, side] of [["across, 270 px with 45 px up", 0, 0, true], ["45° start", 9, 9, false], ["60° start", 14, 8, false]]) {
+        const ctx = await br.newContext(phone(390, 664)), page = await ctx.newPage(), touch = await finger(ctx, page);
+        await page.goto(base + "/#studio", { waitUntil: "load" }); await page.waitForTimeout(3800);
+        if (side) { await touch("touchStart", [[350, 500]]); for (let i = 1; i <= 18; i++) { await touch("touchMove", [[350 - i * 15, 500 - i * 2.5]]); await page.waitForTimeout(16); } }
+        else { await touch("touchStart", [[300, 560]]); await touch("touchMove", [[300 - dx0, 560 - dy0]]); for (let d = dy0; d <= 200; d += 4) { await touch("touchMove", [[300 - dx0, 560 - d]]); await page.waitForTimeout(16); } }
+        await touch("touchEnd", []); await page.waitForTimeout(2500); out.push(`${label} → ${await shown(page)}`); await ctx.close();
+      }
+      ok("sideways swipes leave the film; diagonal starts that turn vertical move it", out[0].endsWith("studio") && out[1].endsWith("platformkit") && out[2].endsWith("platformkit"), out.join("; "));
+    }
+    { // on a short sideways screen a 20 px drag does not commit; 60 px does
+      const ctx = await br.newContext(phone(667, 320)), page = await ctx.newPage(), touch = await finger(ctx, page);
+      await page.goto(base + "/#studio", { waitUntil: "load" }); await page.waitForTimeout(3800);
+      await slowDrag(touch, page, 600, 200, -20, 2); await page.waitForTimeout(2500); const a = await shown(page);
+      await slowDrag(touch, page, 600, 250, -60); await page.waitForTimeout(2500); const b = await shown(page);
+      ok("667x320: a 20 px drag stays, a 60 px drag moves on", a === "studio" && b === "platformkit", `20 px → ${a}, 60 px → ${b}`); await ctx.close();
+    }
+    { // a swipe that starts sideways and then goes clearly up moves on, once up takes over
+      const ctx = await br.newContext(phone(390, 664)), page = await ctx.newPage(), touch = await finger(ctx, page);
+      await page.goto(base + "/#studio", { waitUntil: "load" }); await page.waitForTimeout(3800);
+      await touch("touchStart", [[300, 560]]); for (let d = 3; d <= 30; d += 3) { await touch("touchMove", [[300 - d, 560]]); await page.waitForTimeout(16); }
+      for (let d = 4; d <= 240; d += 4) { await touch("touchMove", [[270, 560 - d]]); await page.waitForTimeout(16); }
+      await touch("touchEnd", []); await page.waitForTimeout(2500);
+      const on = await shown(page); ok("an L-shaped swipe (30 px across, then up): moves on", on === "platformkit", "studio → " + on); await ctx.close();
+    }
+    { // quick mouse clicks on the figure each step (the double-tap rule is for touch)
+      const ctx = await br.newContext(desktop(1280, 800)), page = await ctx.newPage(); await page.goto(base + "/", { waitUntil: "load" }); await page.waitForTimeout(2200);
+      const b = await page.locator(".art").boundingBox(); for (let i = 0; i < 4; i++) { await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(200); }
+      await page.waitForTimeout(4000); const on = await shown(page); ok("four quick mouse clicks on the figure: four steps", on === "infrastructure", "home → " + on); await ctx.close();
+    }
+    { // a double tap on the figure steps once
+      const ctx = await br.newContext(phone(390, 664)), page = await ctx.newPage();
+      await page.goto(base + "/#studio", { waitUntil: "load" }); await page.waitForTimeout(3800);
+      const b = await page.locator(".art").boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+      await page.touchscreen.tap(x, y); await page.waitForTimeout(120); await page.touchscreen.tap(x, y); await page.waitForTimeout(3500);
+      const on = await shown(page); ok("a double tap on the figure: one step", on === "platformkit", "studio → " + on); await ctx.close();
+    }
+  });
+  // The envelope is the email link. Tapping through the figures reaches it mid-rhythm: the first tap on it is held
+  // once, the next opens the mail app; the keyboard is never held.
+  await group("mail", async () => {
+    for (const pace of [1300, 2500]) {
+      const ctx = await br.newContext(phone(390, 664)), page = await ctx.newPage(); await page.addInitScript(mailSpy);
+      await page.goto(base + "/", { waitUntil: "load" }); await page.waitForTimeout(2200);
+      const b = await page.locator(".art").boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+      for (let i = 0; i < 7; i++) { await page.touchscreen.tap(x, y); await page.waitForTimeout(pace); }
+      const seventh = await page.evaluate(() => [document.querySelector(".chapter.on").id, ...(window.__mail || [])]);
+      await page.touchscreen.tap(x, y); await page.waitForTimeout(300); const eighth = await page.evaluate(() => window.__mail || []);
+      ok(`taps on the figure every ${pace} ms: Contact, the first envelope tap held, the next opens mail`, seventh[0] === "contact" && seventh[1] === "held" && eighth[eighth.length - 1] === "opened", `${JSON.stringify(seventh)}, then ${JSON.stringify(eighth)}`);
+      await ctx.close();
+    }
+    { // a burst of quick taps: the glide to the envelope is long, and the hold still counts from the arrival
+      const ctx = await br.newContext(phone(390, 664)), page = await ctx.newPage(); await page.addInitScript(mailSpy);
+      await page.goto(base + "/", { waitUntil: "load" }); await page.waitForTimeout(2200);
+      const b = await page.locator(".art").boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+      for (let i = 0; i < 6; i++) { await page.touchscreen.tap(x, y); await page.waitForTimeout(400); }
+      for (let i = 0; i < 40 && await shown(page) !== "contact"; i++) await page.waitForTimeout(100);
+      await page.waitForTimeout(1200); await page.touchscreen.tap(x, y); await page.waitForTimeout(400); await page.touchscreen.tap(x, y); await page.waitForTimeout(300);
+      const m = await page.evaluate(() => window.__mail || []);
+      ok("a burst of taps to Contact: the envelope tap a second after arriving is held, the next opens mail", m[0] === "held" && m[1] === "opened", JSON.stringify(m)); await ctx.close();
+    }
+    const ctx = await br.newContext(desktop(1280, 800)), page = await ctx.newPage(); await page.addInitScript(mailSpy);
+    await page.goto(base + "/#ai", { waitUntil: "load" }); await page.waitForTimeout(4000);
+    const b = await page.locator(".art").boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(1800);
+    await page.focus(".t-mail"); await page.keyboard.press("Enter"); await page.waitForTimeout(300);
+    const m = await page.evaluate(() => window.__mail || []); ok("Enter on the envelope link right after arriving: opens mail", m[m.length - 1] === "opened", JSON.stringify(m)); await ctx.close();
+  });
+  await group("reduced", async () => {
+    { const ctx = await br.newContext(phone(390, 664, { reducedMotion: "reduce" })), page = await ctx.newPage(), touch = await finger(ctx, page);
+      await page.goto(base + "/", { waitUntil: "load" }); await page.waitForTimeout(1500);
+      await touch("touchStart", [[370, 600]]); for (let y = 590; y >= 460; y -= 10) await touch("touchMove", [[370, y]]); await touch("touchEnd", []); await page.waitForTimeout(1500);
+      const on = await shown(page); ok("reduced motion: a swipe changes chapter", on === "studio", "→ " + on); await ctx.close(); }
+    { const ctx = await br.newContext(phone(390, 664, { reducedMotion: "reduce" })), page = await ctx.newPage(), touch = await finger(ctx, page);
+      await page.goto(base + "/", { waitUntil: "load" }); await page.waitForTimeout(1500);
+      await touch("touchStart", [[360, 560]]); for (let i = 1; i <= 20; i++) await touch("touchMove", [[360 - i * 15, 560 - i * 2.5]]); await touch("touchEnd", []); await page.waitForTimeout(1500);
+      const on = await shown(page); ok("reduced motion: a sideways swipe (300 px across, 50 px up) stays", on === "home", "→ " + on); await ctx.close(); }
+    const big = async () => { const ctx = await br.newContext(phone(360, 640, { reducedMotion: "reduce" })); await bigText(ctx); const page = await ctx.newPage(); return [ctx, page, await finger(ctx, page)]; };
+    { const [ctx, page, touch] = await big(); await page.goto(base + "/#platformkit", { waitUntil: "load" }); await page.waitForTimeout(1500);
+      const p = await page.evaluate(() => { const b = document.querySelector(".chapter.on .lede").getBoundingClientRect(); return [b.left + 20, b.top + 10]; });
+      await touch("touchStart", [p]); for (let d = 10; d <= 90; d += 10) await touch("touchMove", [[p[0], p[1] - d]]); await touch("touchEnd", []); await page.waitForTimeout(1200);
+      const r = await page.evaluate(() => ({ on: document.querySelector(".chapter.on").id, top: document.querySelector(".chapter.on").scrollTop }));
+      ok("reduced motion, text taller than its place: a swipe scrolls it and stays", r.on === "platformkit" && r.top > 0, `on ${r.on}, scrolled ${r.top}px`); await ctx.close(); }
+    { const [ctx, page, touch] = await big(); await page.goto(base + "/#platformkit", { waitUntil: "load" }); await page.waitForTimeout(1200);
+      await page.evaluate(() => { const c = document.querySelector(".chapter.on"); c.scrollTop = c.scrollHeight; }); await page.waitForTimeout(200);
+      const p = await page.evaluate(() => { const b = document.querySelector(".chapter.on .lede").getBoundingClientRect(); return [b.left + 20, Math.max(80, Math.min(b.bottom - 10, innerHeight - 120))]; });
+      await touch("touchStart", [p]); for (let d = 10; d <= 90; d += 10) await touch("touchMove", [[p[0], p[1] - d]]); await touch("touchEnd", []); await page.waitForTimeout(1200);
+      const on = await shown(page); ok("reduced motion, at the end of the text: a swipe changes chapter", on === "mobile", "→ " + on); await ctx.close(); }
+  });
+});

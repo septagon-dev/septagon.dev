@@ -30,3 +30,37 @@ python3 -m http.server 8000   # then open http://localhost:8000
 ```
 
 Every change goes through a pull request and a review before `main`, which is what visitors see.
+
+## Testing
+
+`tests/` drives the page in headless Chromium with [Playwright](https://playwright.dev), at the page sizes phones'
+browsers really leave, with touch, as well as desktop windows:
+
+```sh
+npm install -g playwright          # once (or `npx playwright install chromium` for its own browser)
+node tests/run.js                  # every suite, about 15 minutes; exits 1 if anything fails
+node tests/touch.js drags,mail     # one suite, some of its groups
+node tests/touch.js drags --ref main   # the same tests against another version: a fix's test should fail there
+```
+
+- `fit.js`: every chapter fits at 15 sizes, from an iPhone SE in Safari to desktop. That includes phones held
+  sideways with the notch emulated, a split screen and tablets. Nothing runs under the chapter names, and nothing
+  scrolls sideways.
+- `touch.js`: the film under a finger. Groups:
+  - `drags` and `reading`: slow drags on the text, also with text at 170%;
+  - `backward`, `glides` and `deeplink`: taps and drags during a glide, and deep links;
+  - `gestures`: sideways swipes, short drags and double taps;
+  - `mail`: the envelope's email link;
+  - `reduced`: reduced motion.
+- `page.js`: everything around the film. Groups:
+  - `failures`: a missing font, GSAP missing or broken, no JavaScript;
+  - `ai`, `focus` and `copy`;
+  - `scroll`: the fade and the wheel;
+  - `targets`, `hover` and `hint`: tap targets, hover after a tap, the swipe hint;
+  - `loading`: layout shift on a slow phone.
+- `visual.js`: desktop, every chapter, compared pixel by pixel with a git ref (`--against`, default `origin/main`).
+  It is for changes meant only for phones.
+
+The tests serve the working tree on 127.0.0.1 and write nothing into the repository. Chromium is `$CHROMIUM`,
+`/usr/bin/chromium` if present, or Playwright's own. They prove nothing about Safari or a real phone. Pages serves
+`tests/` too, like every file here.
