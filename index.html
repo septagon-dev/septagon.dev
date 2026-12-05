@@ -243,7 +243,7 @@ html:not(.js) .steps { display: none; }
   .chapters { justify-self: center; width: min(100%, 36rem); }
 }
 /* Landscape and short (phones on their side, small laptop windows): two compact columns. */
-@media (orientation: landscape) and (min-width: 481px) and (max-height: 560px) {
+@media (orientation: landscape) and (min-width: 480.02px) and (max-height: 560px) {
   header { padding-block: 10px; }
   .stage { gap: clamp(20px, 4vw, 48px); }
   .art { width: min(100%, 64vh, 360px); width: min(100%, 64svh, 360px); }
@@ -258,7 +258,7 @@ html:not(.js) .steps { display: none; }
   .steps .hint, .steps .legal { display: none; }                     /* one line of chapter names, notch or not */
 }
 /* Sideways in a phone's browser (its bars leave 280 to 360 px): a wider text column, tighter type. */
-@media (orientation: landscape) and (min-width: 481px) and (max-height: 360px) {
+@media (orientation: landscape) and (min-width: 480.02px) and (max-height: 360px) {
   header { padding-block: 6px; }
   .stage { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; }
   .art { width: min(100%, 60vh, 280px); width: min(100%, 60svh, 280px); }
@@ -271,7 +271,7 @@ html:not(.js) .steps { display: none; }
   .button { padding: 7px 15px; font-size: .92rem; }
   .steps { padding-block: 5px 7px; }
 }
-@media (orientation: landscape) and (min-width: 481px) and (max-height: 560px) and (max-width: 760px), (orientation: landscape) and (min-width: 481px) and (max-height: 360px) {
+@media (orientation: landscape) and (min-width: 480.02px) and (max-height: 560px) and (max-width: 760px), (orientation: landscape) and (min-width: 480.02px) and (max-height: 360px) {
   .steps a { font-size: 0; gap: 0; } .steps a span { font-size: .82rem; } .steps { gap: 8px 18px; } .steps .legal { display: none; }
 }
 </style>
@@ -400,10 +400,13 @@ html:not(.js) .steps { display: none; }
   copy.addEventListener("click", async () => {
     status.textContent = "";
     // the longer thanks only where it fits: a label that wrapped would grow the chapter and move the figure
-    const say = (long, short) => { const box = copy.parentElement, h = box.offsetHeight; copy.textContent = long; if (box.offsetHeight > h) copy.textContent = short; };
-    try { await navigator.clipboard.writeText(copy.dataset.mail); say("Copied — talk soon", "Copied"); status.textContent = "Email address copied."; copied(); }
+    const say = (...labels) => {
+      const box = copy.parentElement; copy.textContent = "Copy"; const h = box.offsetHeight;
+      for (const l of labels) { copy.textContent = l; if (box.offsetHeight <= h) return; }
+    };
+    try { await navigator.clipboard.writeText(copy.dataset.mail); say("Copied — talk soon", "Copied", "✓"); status.textContent = "Email address copied."; copied(); }
     catch { const r = document.createRange(); r.selectNodeContents(document.getElementById("mail")); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-      copy.textContent = "Selected"; status.textContent = "Email address selected; copy it with your keyboard."; }
+      say("Selected", "✓"); status.textContent = "Email address selected; copy it with your keyboard."; }
     copy.classList.add("done"); clearTimeout(copyTimer);
     copyTimer = setTimeout(() => { copy.textContent = "Copy"; copy.classList.remove("done"); }, 2600);
   });
@@ -426,7 +429,7 @@ html:not(.js) .steps { display: none; }
     const lost = chapters.some((c, k) => k !== i && c.contains(document.activeElement));
     chapters.forEach((c, k) => { c.classList.toggle("on", k === i); c.inert = k !== i; });
     steps.forEach(a => { if (+a.dataset.go === i) a.setAttribute("aria-current", "step"); else a.removeAttribute("aria-current"); });
-    chapters[i].scrollTop = 0; fade(chapters[i]);                      // a chapter returned to opens at its heading
+    fade(chapters[i]);
     try { history.replaceState(null, "", i === 0 ? home : "#" + chapters[i].id); } catch { /* a sandboxed frame may refuse */ }
     // focus never falls to the page: it moves to the chapter the visitor arrives at, not to each one on the way
     if (lost || refocus) {
@@ -706,15 +709,18 @@ html:not(.js) .steps { display: none; }
     return clamp(span <= 1 ? span * SEG_T[Math.min(LAST - 1, Math.floor(Math.min(a, b) + 1e-6))] : 1.25 + 0.4 * (span - 1), 0.35, 2.8);
   };
   // focus that left with a chapter goes to the heading of the one the film comes to rest on, never to the page
-  const settleFocus = () => { if (refocus) { refocus = false; chapters[shown].querySelector("[tabindex='-1']").focus({ preventScroll: true }); } };
+  const lostFocus = () => !document.activeElement || document.activeElement === document.body;
+  const settleFocus = () => { if (refocus) { refocus = false; if (lostFocus()) chapters[shown].querySelector("[tabindex='-1']").focus({ preventScroll: true }); } };
+  // once the film rests, the chapters it left open at their headings next time (one passed through keeps its place)
+  const atRest = () => { chapters.forEach((c, k) => { if (k !== shown && c.scrollTop) c.scrollTop = 0; }); settleFocus(); };
   let arrive = null;                                                  // what to do on arrival (a link's focus), kept for a resumed glide
   function to(p, duration = travel(state.p, p), done) {
     p = clamp(p, 0, LAST);
     if (glide) { glide.kill(); glide = null; }
     peeking = false; target = base = p; clearTimeout(settle); arrive = done || null;
-    if (reduce) { state.p = Math.round(p); show(); settleFocus(); if (done) done(); return; }
+    if (reduce) { state.p = Math.round(p); show(); atRest(); if (done) done(); return; }
     if (Math.round(p) === shown) settleFocus();                       // no chapter change ahead: focus settles now
-    glide = gsap.to(state, { p, duration, ease: "sine.inOut", onUpdate: show, onComplete: () => { arrive = null; settleFocus(); if (done) done(); } });
+    glide = gsap.to(state, { p, duration, ease: "sine.inOut", onUpdate: show, onComplete: () => { arrive = null; atRest(); if (done) done(); } });
   }
   // A tween reports isActive() only from its first frame; a glide just created (a tap resuming, then the click that
   // follows it) must already count as moving.
@@ -723,7 +729,8 @@ html:not(.js) .steps { display: none; }
   const begin = () => { if (!moved) { moved = true; hint.classList.add("gone"); } if (breath.v > 0) gsap.to(breath, { v: 0, duration: 0.2, overwrite: true, onUpdate: redraw }); quiet(); };
   const goChapter = (c, focus) => {
     begin(); c = clamp(c, 0, LAST);
-    to(c, travel(state.p, c), focus ? () => chapters[c].querySelector("[tabindex='-1']").focus({ preventScroll: true }) : undefined);
+    const from = document.activeElement;                              // the link, or the page after a tap
+    to(c, travel(state.p, c), focus ? () => { if (lostFocus() || document.activeElement === from) chapters[c].querySelector("[tabindex='-1']").focus({ preventScroll: true }); } : undefined);
   };
 
   // ---------- arrival: like the bars of a cinema ident, the pieces fly in from around and lock into the logo ----------
@@ -755,7 +762,7 @@ html:not(.js) .steps { display: none; }
   addEventListener("wheel", e => {
     if (e.ctrlKey) return;                                              // pinch-zoom stays the browser's
     const c = chapters[shown], delta = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1), dir = Math.sign(delta);
-    if (textScrolls(c, dir)) return;                                    // the text scrolls first
+    if (c.contains(e.target) && textScrolls(c, dir)) return;            // the text under the pointer scrolls first
     e.preventDefault(); begin();
     if (reduce) { const now = performance.now(); if (now > wheelLock) { wheelLock = now + 800; to(Math.round(state.p) + dir); } return; }
     lastDir = dir;
@@ -765,31 +772,37 @@ html:not(.js) .steps { display: none; }
   let drag = null;
   addEventListener("touchstart", e => {
     if (e.touches.length > 1) { if (drag) { drag = null; to(Math.round(state.p), 0.5); } return; }
-    const y = e.touches[0].clientY, c = chapters[shown], resume = busy() ? Math.round(target) : null;
+    const y = e.touches[0].clientY, c = chapters[shown], resume = busy() ? Math.round(target) : null, on = c.contains(e.target) ? c : null;
     if (glide) { glide.kill(); glide = null; } peeking = false;          // the finger holds the film where it is
-    drag = { y, p: state.p, last: y, onText: c.contains(e.target), moved: false, resume, arrive: resume === null ? null : arrive, top: c.scrollTop };
+    // on: the chapter whose text the finger is on (only it can scroll under this finger); could: whether that text could
+    // scroll back or on when the finger came down (decided now, not at release, where iOS's rubber band skews scrollTop)
+    drag = { y, y0: y, p: state.p, last: y, on, could: on ? [textScrolls(c, -1), textScrolls(c, 1)] : [false, false], moved: false, filmed: false, resume, arrive: resume === null ? null : arrive };
     base = Math.round(state.p); target = state.p;
   }, { passive: true });
   addEventListener("touchmove", e => {
     if (!drag || reduce || e.touches.length > 1) return;
     const y = e.touches[0].clientY, c = chapters[shown], dir = Math.sign(drag.last - y);
     // On a chapter taller than its place, the finger scrolls the text; the film moves only once the text is at its edge.
-    if (drag.onText && textScrolls(c, dir)) {
-      if (Math.abs(state.p - base) > 0.001) { target = base; scrub(); }     // back into the text: the film returns to its figure
-      drag.y = drag.last = y; drag.p = base; drag.moved = false; drag.resume = null; return;   // reading here: stay here
+    if (drag.on === c && textScrolls(c, dir)) {
+      if (drag.filmed && Math.abs(state.p - base) > 0.001) { target = base; scrub(); }   // back into the text: the film returns to its figure
+      if (Math.abs(drag.y0 - y) >= 8) drag.resume = null;               // reading here: stay here (a wobbling tap still resumes)
+      drag.y = drag.last = y; drag.p = base; drag.moved = false; return;
     }
     if (!drag.moved && Math.abs(drag.y - y) < 8) return;                 // a tap may wobble a few pixels
-    lastDir = dir || lastDir; drag.last = y; drag.moved = true;
+    if (!drag.moved && !drag.filmed && busy()) {                         // a glide began under the resting finger: take it from here
+      glide.kill(); glide = null; base = Math.round(state.p); drag.p = target = state.p; drag.y = y;
+    }
+    lastDir = dir || lastDir; drag.last = y; drag.moved = drag.filmed = true;
     target = clamp(drag.p + (drag.y - y) / (innerHeight * 0.45), Math.max(0, base - 1), Math.min(LAST, base + 1));
     begin(); scrub();
   }, { passive: true });
   const release = e => {
     if (!drag) return;
     const dy = drag.y - (e.changedTouches[0] || {}).clientY || 0;
-    if (reduce) { if (Math.abs(dy) > 48 && chapters[shown].scrollTop === drag.top) to(Math.round(state.p) + Math.sign(dy)); }   // a swipe that scrolled the text stays
+    if (reduce) { const d = Math.sign(dy); if (Math.abs(dy) > 48 && !drag.could[d > 0 ? 1 : 0]) to(Math.round(state.p) + d); }   // a swipe that scrolled the text stays
     else if (drag.moved && Math.abs(target - drag.p) > 0.01) { lastDir = Math.sign(target - drag.p); to(landing(), 0.7); }
     else if (drag.resume !== null) to(drag.resume, undefined, drag.arrive);   // a tap during a glide: it carries on
-    else if (!busy() && Math.abs(state.p - Math.round(state.p)) > 0.001) to(Math.round(state.p), 0.5);   // never left between figures (a glide that began under the finger carries on)
+    else { const rest = busy() ? target : state.p; if (Math.abs(rest - Math.round(rest)) > 0.001) to(Math.round(rest), 0.5); }   // never left between figures; a glide that began under the finger carries on
     drag = null;
   };
   addEventListener("touchend", release, { passive: true });
