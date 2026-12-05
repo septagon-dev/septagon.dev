@@ -21,7 +21,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<script>(function (d) { d.classList.add("js"); /* until the page is ready, any failed script leaves the plain stacked page */ addEventListener("error", function () { if (!window.septagonReady) { window.septagonDead = true; d.classList.remove("js"); } }, true); })(document.documentElement);</script>
+<script>(function (d) { d.classList.add("js"); /* until the page is ready, any failed script leaves the plain stacked page */ addEventListener("error", function (e) { var s = e.target; if (!window.septagonReady && (s === window || (s && s.tagName === "SCRIPT"))) { window.septagonDead = true; d.classList.remove("js"); } }, true); })(document.documentElement);</script>
 <style>
 /* One typeface, self-hosted (fonts/OFL.txt): no visitor's browser contacts a font CDN. */
 @font-face { font-family: "Instrument Sans"; font-style: normal; font-weight: 400 700; font-display: swap;
@@ -71,10 +71,10 @@ header nav a:hover { color: var(--ink); }
 
 .stage { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 96px); align-items: center; min-height: 0; }
 .art { order: 2; width: min(100%, 460px); justify-self: end; }
-@media (max-width: 820px), (max-aspect-ratio: 4/5) {
-  .stage { grid-template-columns: 1fr; grid-template-rows: auto 1fr; align-items: start; gap: clamp(16px, 4vh, 40px); }
-  .art { order: 0; justify-self: center; width: min(64vw, 30vh, 300px); }
-  .chapter { align-content: start; padding-block: 4px 12px; gap: 16px; }
+/* Portrait (phones, tall windows): one column, the figure above the text. Sizes: see the end of this sheet. */
+@media (orientation: portrait) {
+  .stage { grid-template-columns: 1fr; align-items: start; }
+  .art { order: 0; justify-self: center; }
 }
 
 /* the chapters: with JavaScript, one at a time in the same place; the next one's lines rise in, one after another */
@@ -127,6 +127,7 @@ h1 span, h2 span { color: var(--muted); }
 #origami.mail .t-mail { cursor: pointer; }
 html.js, html.js body { overscroll-behavior: none; }   /* dragging back down must not reload the page */
 .t-piece { stroke: var(--paper); stroke-width: .7; stroke-linejoin: round; outline: none; }
+#mark-still .blade { fill: var(--tone); }                /* the still logo, in its seven blues */
 .js #mark-still { display: none; }                      /* with the script, the pieces fly in instead */
 #mini polygon { transition: opacity .12s ease; }
 .w { display: inline-block; }
@@ -180,7 +181,77 @@ html:not(.js) .steps { display: none; }
 }
 
 .art { width: min(100%, 520px, 62vh); }
-@media (max-width: 820px), (max-aspect-ratio: 4/5) { .art { width: min(76vw, 32vh, 320px); } }
+/* Every size: the chapters' row never grows past its place, so a tall chapter scrolls inside it instead of
+   spilling under the chapter names; a fade at its foot says there is more. */
+.stage { grid-template-rows: minmax(0, 1fr); }
+.js .chapters { grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.js .chapter { position: relative; }
+.js .chapter.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent); }
+/* Portrait (phones, tall windows): header, figure, text and chapter names, each sized for one screen. */
+@media (orientation: portrait) {
+  header { padding-block: 14px; }
+  .stage { grid-template-rows: auto minmax(0, max-content); align-content: center; gap: clamp(10px, 2.4vh, 28px); gap: clamp(10px, 2.4svh, 28px); }
+  .art { width: min(72vw, 34vh, 340px); width: min(72vw, 34svh, 340px); }
+  .js .chapter { align-content: start; gap: 14px; padding-block: 4px 14px; }
+  h1 { font-size: clamp(1.9rem, 8.6vw, 2.7rem); }
+  h2 { font-size: clamp(1.75rem, 7.8vw, 2.4rem); }
+  .lede { font-size: 1.02rem; line-height: 1.55; }
+  .actions { margin-top: 2px; gap: 12px 24px; }
+  .button { padding: 12px 20px; }
+  .steps { padding-block: 10px 14px; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .art { width: min(60vw, 28vh, 260px); width: min(60vw, 28svh, 260px); }
+  .js .chapter { gap: 10px; }
+  h1 { font-size: clamp(1.7rem, 7.6vw, 2.3rem); }
+  h2 { font-size: clamp(1.55rem, 7vw, 2.1rem); }
+  .lede { font-size: .96rem; line-height: 1.5; }
+}
+@media (orientation: portrait) and (max-height: 600px) {
+  header { padding-block: 10px; }
+  .stage { gap: 8px; }
+  .art { width: min(50vw, 22vh, 200px); width: min(50vw, 22svh, 200px); }
+  .js .chapter { gap: 8px; padding-block: 2px 10px; }
+  h1 { font-size: 1.6rem; }
+  h2 { font-size: 1.5rem; }
+  .lede { font-size: .92rem; line-height: 1.45; }
+  .kind { font-size: .72rem; }
+  .button { padding: 10px 18px; }
+  .actions { gap: 8px 20px; }
+  .steps { padding-block: 8px 10px; }
+}
+/* Landscape and short (phones on their side, small laptop windows): two compact columns. */
+@media (orientation: landscape) and (max-height: 560px) {
+  header { padding-block: 10px; }
+  .stage { gap: clamp(20px, 4vw, 48px); }
+  .art { width: min(100%, 64vh, 360px); width: min(100%, 64svh, 360px); }
+  .js .chapter { align-content: safe center; gap: 10px; padding-block: 6px; }
+  h1 { font-size: clamp(1.5rem, 7.4vh, 2.4rem); font-size: clamp(1.5rem, 7.4svh, 2.4rem); }
+  h2 { font-size: clamp(1.4rem, 7vh, 2.2rem); font-size: clamp(1.4rem, 7svh, 2.2rem); }
+  .lede { font-size: .95rem; line-height: 1.5; }
+  .kind { font-size: .74rem; }
+  .actions { margin-top: 0; gap: 10px 22px; }
+  .button { padding: 10px 18px; }
+  .steps { padding-block: 8px 10px; }
+  .steps .hint { display: none; }
+}
+/* Sideways in a phone's browser (its bars leave 280 to 360 px): a wider text column, tighter type. */
+@media (orientation: landscape) and (max-height: 360px) {
+  header { padding-block: 6px; }
+  .stage { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; }
+  .art { width: min(100%, 60vh, 280px); width: min(100%, 60svh, 280px); }
+  .js .chapter { gap: 7px; padding-block: 2px; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1.3rem; }
+  .lede { font-size: .88rem; line-height: 1.42; max-width: 56ch; }
+  .kind { font-size: .68rem; }
+  .actions { gap: 6px 18px; }
+  .button { padding: 7px 15px; font-size: .92rem; }
+  .steps { padding-block: 5px 7px; }
+}
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 760px), (orientation: landscape) and (max-height: 360px) {
+  .steps a { font-size: 0; gap: 0; } .steps a span { font-size: .82rem; } .steps { gap: 8px 18px; } .steps .legal { display: none; }
+}
 </style>
 </head>
 <body>
@@ -316,10 +387,20 @@ html:not(.js) .steps { display: none; }
   const chapters = [...document.querySelectorAll(".chapter")], steps = [...document.querySelectorAll(".steps [data-go]")];
   const hint = document.getElementById("hint"), home = location.pathname + location.search;
   let destination = () => null, refocus = false;                     // the film says where a glide is heading (film())
+  // A chapter taller than its place scrolls inside it; a fade at its foot shows there is more until the end is reached.
+  const fade = c => {
+    const end = Math.max(...[...c.children].map(k => k.offsetTop + k.offsetHeight)) + parseFloat(getComputedStyle(c).paddingBottom);
+    c.classList.toggle("more", end - c.clientHeight > 1 && c.scrollTop + c.clientHeight < end - 2);
+  };
+  const fadeAll = () => chapters.forEach(fade);
+  chapters.forEach(c => c.addEventListener("scroll", () => fade(c), { passive: true }));
+  addEventListener("resize", fadeAll);
+  if (document.fonts) document.fonts.ready.then(fadeAll);
   const setChapter = i => {
     const lost = chapters.some((c, k) => k !== i && c.contains(document.activeElement));
     chapters.forEach((c, k) => { c.classList.toggle("on", k === i); c.inert = k !== i; });
     steps.forEach(a => { if (+a.dataset.go === i) a.setAttribute("aria-current", "step"); else a.removeAttribute("aria-current"); });
+    fade(chapters[i]);
     try { history.replaceState(null, "", i === 0 ? home : "#" + chapters[i].id); } catch { /* a sandboxed frame may refuse */ }
     // focus never falls to the page: it moves to the chapter the visitor arrives at, not to each one on the way
     if (lost || refocus) {
@@ -603,7 +684,8 @@ html:not(.js) .steps { display: none; }
     if (glide) glide.kill();
     peeking = false; target = base = p; clearTimeout(settle);
     if (reduce) { state.p = Math.round(p); show(); if (done) done(); return; }
-    glide = gsap.to(state, { p, duration, ease: "sine.inOut", onUpdate: show, onComplete: done });
+    if (Math.round(p) === shown) refocus = false;                     // no chapter change ahead to settle focus
+    glide = gsap.to(state, { p, duration, ease: "sine.inOut", onUpdate: show, onComplete: () => { refocus = false; if (done) done(); } });
   }
   const busy = () => glide && glide.isActive() && !peeking;
   destination = () => (busy() ? Math.round(target) : null);
@@ -652,18 +734,20 @@ html:not(.js) .steps { display: none; }
   let drag = null;
   addEventListener("touchstart", e => {
     if (e.touches.length > 1) { if (drag) { drag = null; to(Math.round(state.p), 0.5); } return; }
-    const y = e.touches[0].clientY;
-    drag = { y, p: state.p, last: y, onText: chapters[shown].contains(e.target) };
-    if (!busy()) { base = Math.round(state.p); target = state.p; }
+    const y = e.touches[0].clientY, resume = busy() ? Math.round(target) : null;
+    if (glide) glide.kill(); peeking = false;                            // the finger holds the film where it is
+    drag = { y, p: state.p, last: y, onText: chapters[shown].contains(e.target), moved: false, resume };
+    base = Math.round(state.p); target = state.p;
   }, { passive: true });
   addEventListener("touchmove", e => {
     if (!drag || reduce || e.touches.length > 1) return;
     const y = e.touches[0].clientY, c = chapters[shown], dir = Math.sign(drag.last - y);
     // On a chapter taller than its place, the finger scrolls the text; the film moves only once the text is at its edge.
     if (drag.onText && dir && c.scrollHeight > c.clientHeight + 1 && !(dir > 0 ? c.scrollTop + c.clientHeight >= c.scrollHeight - 2 : c.scrollTop <= 0)) {
-      drag.y = drag.last = y; drag.p = state.p; return;
+      if (Math.abs(state.p - base) > 0.001) { target = base; scrub(); }     // back into the text: the film returns to its figure
+      drag.y = drag.last = y; drag.p = base; drag.moved = false; return;
     }
-    lastDir = dir || lastDir; drag.last = y;
+    lastDir = dir || lastDir; drag.last = y; drag.moved = true;
     target = clamp(drag.p + (drag.y - y) / (innerHeight * 0.45), Math.max(0, base - 1), Math.min(LAST, base + 1));
     begin(); scrub();
   }, { passive: true });
@@ -671,7 +755,9 @@ html:not(.js) .steps { display: none; }
     if (!drag) return;
     const dy = drag.y - (e.changedTouches[0] || {}).clientY || 0;
     if (reduce) { if (Math.abs(dy) > 48) to(Math.round(state.p) + Math.sign(dy)); }
-    else if (Math.abs(target - drag.p) > 0.01) { lastDir = Math.sign(target - drag.p); to(landing(), 0.7); }
+    else if (drag.moved && Math.abs(target - drag.p) > 0.01) { lastDir = Math.sign(target - drag.p); to(landing(), 0.7); }
+    else if (drag.resume !== null) to(drag.resume);                     // a tap during a glide: it carries on
+    else if (Math.abs(state.p - Math.round(state.p)) > 0.001) to(Math.round(state.p), 0.5);   // never left between figures
     drag = null;
   };
   addEventListener("touchend", release, { passive: true });
@@ -702,10 +788,10 @@ html:not(.js) .steps { display: none; }
   // ---------- AI: "AI that runs on your terms": the last word switches vertically ----------
   { const slot = document.querySelector("#ai .swap"), WORDS = ["terms", "hardware", "devices", "servers"], AI = chapters.findIndex(c => c.id === "ai");
     let n = 0, turning = false, rounds = 0;
-    const h2 = slot.closest("h2"), name = () => h2.setAttribute("aria-label", h2.getAttribute("aria-label").replace(/your \S+\.$/, `your ${WORDS[n]}.`));
+    const h2 = slot.closest("h2");                                      // its name stays "on your terms": the switching word is decoration
     const turn = () => {
       if (turning || reduce) return;
-      turning = true; n = (n + 1) % WORDS.length; name();
+      turning = true; n = (n + 1) % WORDS.length;
       const old = slot.querySelector(".swap-in"), next = document.createElement("span");
       next.className = "swap-in"; next.textContent = WORDS[n];
       slot.style.width = slot.offsetWidth + "px"; next.style.position = "absolute"; next.style.left = "0"; slot.append(next);
