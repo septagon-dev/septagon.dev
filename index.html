@@ -21,7 +21,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<script>(function (d) { d.classList.add("js"); /* until the page is ready, any failed script leaves the plain stacked page */ addEventListener("error", function (e) { var s = e.target; if (!window.septagonReady && (s === window || (s && s.tagName === "SCRIPT"))) { window.septagonDead = true; d.classList.remove("js"); } }, true); })(document.documentElement);</script>
+<script>(function (d) { d.classList.add("js"); /* a mouse, even on a touch-first device: hover styles */ if (matchMedia("(hover: hover)").matches) d.classList.add("mouse"); addEventListener("pointermove", function m(e) { if (e.pointerType === "mouse") { d.classList.add("mouse"); removeEventListener("pointermove", m); } }); /* until the page is ready, any failed script leaves the plain stacked page */ addEventListener("error", function (e) { var s = e.target; if (!window.septagonReady && (s === window || (s && s.tagName === "SCRIPT"))) { window.septagonDead = true; d.classList.remove("js"); } }, true); })(document.documentElement);</script>
 <style>
 /* One typeface, self-hosted (fonts/OFL.txt): no visitor's browser contacts a font CDN. */
 @font-face { font-family: "Instrument Sans"; font-style: normal; font-weight: 400 700; font-display: swap;
@@ -67,7 +67,7 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; letter-spacing: .01em; }
 .brand svg { width: 26px; height: 26px; color: var(--ink); }
 header nav a { text-decoration: none; color: var(--muted); font-size: 1rem; transition: color .25s; }
-@media (hover: hover) { header nav a:hover { color: var(--ink); } }
+:where(.mouse) header nav a:hover { color: var(--ink); }
 
 .stage { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 96px); align-items: center; min-height: 0; }
 .art { order: 2; width: min(100%, 460px); justify-self: end; }
@@ -105,20 +105,18 @@ h1 span, h2 span { color: var(--muted); }
 .button svg { width: 0; height: 16px; opacity: 0; transition: width .35s var(--ease), opacity .25s; }
 .button:focus-visible { transform: translateY(-1px); box-shadow: 0 12px 32px -14px rgba(44, 95, 212, .6); gap: 10px; padding-right: 20px; }
 .button:focus-visible svg { width: 16px; opacity: 1; }
-@media (hover: hover) {
-  .button:hover { transform: translateY(-1px); box-shadow: 0 12px 32px -14px rgba(44, 95, 212, .6); gap: 10px; padding-right: 20px; }
-  .button:hover svg { width: 16px; opacity: 1; }
-}
+:where(.mouse) .button:hover { transform: translateY(-1px); box-shadow: 0 12px 32px -14px rgba(44, 95, 212, .6); gap: 10px; padding-right: 20px; }
+:where(.mouse) .button:hover svg { width: 16px; opacity: 1; }
 .button:active { transform: translateY(0) scale(.98); }
 
 /* links: the underline draws itself in from the left */
 .link { text-decoration: none; background: linear-gradient(var(--blue), var(--blue)) 0 100% / 0 1px no-repeat, linear-gradient(var(--line), var(--line)) 0 100% / 100% 1px no-repeat;
   padding-bottom: 3px; transition: background-size .45s var(--ease), color .25s; }
 .link:focus-visible { background-size: 100% 1px, 100% 1px; color: var(--blue); }
-@media (hover: hover) { .link:hover { background-size: 100% 1px, 100% 1px; color: var(--blue); } }
+:where(.mouse) .link:hover { background-size: 100% 1px, 100% 1px; color: var(--blue); }
 .copy { font: inherit; font-size: .86rem; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer;
   transition: color .25s, border-color .25s, background-color .25s; }
-@media (hover: hover) { .copy:hover { color: var(--ink); border-color: var(--ink); } }
+:where(.mouse) .copy:hover { color: var(--ink); border-color: var(--ink); }
 .copy.done { color: var(--paper); background: var(--blue); border-color: var(--blue); }
 
 /* The mark. Without JavaScript (or GSAP): the logo, still. With them: seven pieces that fold into figures. */
@@ -147,7 +145,7 @@ html.js, html.js body { overscroll-behavior: none; }   /* dragging back down mus
 .swap { position: relative; display: inline-block; vertical-align: bottom; overflow: hidden; color: var(--blue); padding-bottom: .1em; margin-bottom: -.1em; white-space: nowrap; }
 .swap-in { display: inline-block; color: inherit; }
 #contact h2 .w { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 6' preserveAspectRatio='none'%3E%3Cpath d='M1 4.2 Q 9 1.4 18 3.6 T 39 2.8' fill='none' stroke='%236e9df2' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E") left 100% / 0 .3em no-repeat; transition: background-size .5s var(--ease); }
-@media (hover: hover) { #contact h2 .w:hover { background-size: 100% .3em; } }
+:where(.mouse) #contact h2 .w:hover { background-size: 100% .3em; }
 @media (prefers-reduced-motion: reduce) { .w, #mobile h2, #mobile .lede, #platformkit h2, #contact h2 .w { transition: none; } }
 .mono { font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace; font-size: .9em; letter-spacing: -.02em; }
 .c.caret { box-shadow: .07em 0 0 0 var(--blue); }
@@ -166,7 +164,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }   /* a headi
 .steps a { display: inline-flex; gap: 8px; align-items: baseline; text-decoration: none; color: var(--muted); padding-block: 4px; position: relative; transition: color .25s; }
 .steps a span { font-variant-numeric: tabular-nums; font-size: .78rem; }
 .steps a::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 1px; background: var(--ink); transform: scaleX(0); transform-origin: left; transition: transform .5s var(--ease); }
-@media (hover: hover) { .steps a:hover { color: var(--ink); } }
+:where(.mouse) .steps a:hover { color: var(--ink); }
 .steps a[aria-current="step"] { color: var(--ink); }
 .steps a[aria-current="step"]::after { transform: scaleX(1); }
 .steps .hint { margin-left: auto; color: var(--muted); font-size: .85rem; transition: opacity .6s; }
@@ -191,7 +189,7 @@ html:not(.js) .steps { display: none; }
    spilling under the chapter names; a fade at its foot says there is more. */
 .stage { grid-template-rows: minmax(0, 1fr); }
 .js .chapters { grid-template-rows: minmax(0, 1fr); }
-.js .chapter { position: relative; scroll-padding-bottom: 40px; }       /* a control reached by Tab stops above the fade */
+.js .chapter { position: relative; scroll-padding-bottom: 40px; overflow: hidden auto; }       /* a control reached by Tab stops above the fade */
 .js .chapter.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent); }
 /* One column: figure and text centred together, the text's row as tall as the longest chapter so the figure never
    moves, the figure sized to the screen's height (wider tall windows keep the desktop type). */
@@ -250,9 +248,10 @@ html:not(.js) .steps { display: none; }
 /* Targets for a finger: an invisible margin around the small controls (the chapter numbers, the header's links, Copy),
    so each takes a tap of about 44 px without moving anything. Spaced so neighbours' margins do not overlap. */
 header a, .copy { position: relative; }
-.steps a::before, header a::before, .copy::before { content: ""; position: absolute; inset: -12px -9px; }
-.copy::before { inset: -6px -9px; }        /* inside a chapter: kept within its bottom padding, or the chapter would scroll */
-@media (max-width: 640px) { .steps { column-gap: 26px; } .steps a::before { inset: -12px -13px; } }
+.steps > a::before, header a::before, .copy::before { content: ""; position: absolute; inset: -12px -9px; }
+.steps > a::before { inset: -8px -9px -7px; }   /* within the row's padding in every tier, or the page could scroll */
+.copy::before { inset: -6px 0; }           /* 60 px wide already; taller only, within the chapter's padding, or it would scroll */
+@media (max-width: 640px) and (min-width: 340px) { .steps { column-gap: 26px; } .steps > a::before { inset: -8px -13px -7px; } }
 /* the figure's square is held from the first paint, so the text does not drop when the film is built */
 .art { aspect-ratio: 1 / 1; }
 /* Landscape and short (phones on their side, small laptop windows): two compact columns. */
@@ -285,7 +284,7 @@ header a, .copy { position: relative; }
   .steps { padding-block: 5px 7px; }
 }
 @media (orientation: landscape) and (min-width: 480.02px) and (max-height: 560px) and (max-width: 760px), (orientation: landscape) and (min-width: 480.02px) and (max-height: 360px) {
-  .steps a { font-size: 0; gap: 0; } .steps a span { font-size: .82rem; } .steps { gap: 8px 26px; } .steps a::before { inset: -12px -13px; } .steps .legal { display: none; }
+  .steps a { font-size: 0; gap: 0; } .steps a span { font-size: .82rem; } .steps { gap: 8px 26px; } .steps > a::before { inset: -8px -13px -7px; } .steps .legal { display: none; }
 }
 </style>
 </head>
@@ -417,10 +416,10 @@ header a, .copy { position: relative; }
       const box = copy.parentElement; copy.textContent = "Copy"; const h = box.offsetHeight;
       for (const l of labels) { copy.textContent = l; if (box.offsetHeight <= h) return; }
     };
-    try { await navigator.clipboard.writeText(copy.dataset.mail); say("Copied — talk soon", "Copied", "✓"); status.textContent = "Email address copied."; copied(); }
+    try { await navigator.clipboard.writeText(copy.dataset.mail); say("Copied — talk soon", "Copied", "✓"); copy.classList.add("done"); status.textContent = "Email address copied."; copied(); }
     catch { const r = document.createRange(); r.selectNodeContents(document.getElementById("mail")); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-      say("Selected", "✓"); status.textContent = "Email address selected; copy it with your keyboard."; }
-    copy.classList.add("done"); clearTimeout(copyTimer);
+      say("Selected"); status.textContent = "Email address selected; copy it with your keyboard."; }
+    clearTimeout(copyTimer);
     copyTimer = setTimeout(() => { copy.textContent = "Copy"; copy.classList.remove("done"); }, 2600);
   });
 
@@ -438,6 +437,7 @@ header a, .copy { position: relative; }
   chapters.forEach(c => c.addEventListener("scroll", () => fade(c), { passive: true }));
   if (window.ResizeObserver) { const ro = new ResizeObserver(fadeAll); chapters.forEach(c => [c, ...c.children].forEach(k => ro.observe(k))); }
   else { addEventListener("resize", fadeAll); if (document.fonts) document.fonts.ready.then(fadeAll); }
+  const onPage = () => !document.activeElement || document.activeElement === document.body;   // focus fell to the page
   const setChapter = i => {
     const lost = chapters.some((c, k) => k !== i && c.contains(document.activeElement));
     chapters.forEach((c, k) => { c.classList.toggle("on", k === i); c.inert = k !== i; });
@@ -447,7 +447,7 @@ header a, .copy { position: relative; }
     // focus never falls to the page: it moves to the chapter the visitor arrives at, not to each one on the way
     if (lost || refocus) {
       const dest = destination();
-      if (dest === null || dest === i) { refocus = false; chapters[i].querySelector("[tabindex='-1']").focus({ preventScroll: true }); }
+      if (dest === null || dest === i) { refocus = false; if (lost || onPage()) chapters[i].querySelector("[tabindex='-1']").focus({ preventScroll: true }); }
       else { refocus = true; if (lost) document.activeElement.blur(); }
     }
   };
@@ -456,7 +456,7 @@ header a, .copy { position: relative; }
     still.style.display = "block";
     let at = Math.max(0, chapters.findIndex(c => "#" + c.id === location.hash));
     setChapter(at);
-    document.addEventListener("click", e => { const a = e.target.closest("[data-go]"); if (a) { e.preventDefault(); setChapter(at = +a.dataset.go); } });
+    document.addEventListener("click", e => { const a = e.target.closest("[data-go]"); if (a) { e.preventDefault(); const was = chapters[at]; setChapter(at = +a.dataset.go); if (was !== chapters[at]) was.scrollTop = 0; } });
   };
   if (!gsap || !window.MorphSVGPlugin) return plain();
   try { film(); } catch (err) {
@@ -722,11 +722,15 @@ header a, .copy { position: relative; }
     return clamp(span <= 1 ? span * SEG_T[Math.min(LAST - 1, Math.floor(Math.min(a, b) + 1e-6))] : 1.25 + 0.4 * (span - 1), 0.35, 2.8);
   };
   // focus that left with a chapter goes to the heading of the one the film comes to rest on, never to the page
-  const lostFocus = () => !document.activeElement || document.activeElement === document.body;
+  const lostFocus = onPage;
   const settleFocus = () => { if (refocus) { refocus = false; if (lostFocus()) chapters[shown].querySelector("[tabindex='-1']").focus({ preventScroll: true }); } };
   // once the film rests, the chapters it left open at their headings next time (one passed through keeps its place)
-  const atRest = () => { chapters.forEach((c, k) => { if (k !== shown && c.scrollTop) c.scrollTop = 0; }); settleFocus(); };
+  const atRest = () => {
+    chapters.forEach((c, k) => { if (k !== shown && c.scrollTop) c.scrollTop = 0; }); settleFocus();
+    if (holdArmed) { holdArmed = false; if (shown === LAST) holdMail = performance.now() + 3000; }   // the envelope's hold starts on arrival
+  };
   let arrive = null;                                                  // what to do on arrival (a link's focus), kept for a resumed glide
+  let holdArmed = false, holdMail = -1e9;                              // the envelope's hold (see the figure's clicks below)
   function to(p, duration = travel(state.p, p), done) {
     p = clamp(p, 0, LAST);
     if (glide) { glide.kill(); glide = null; }
@@ -783,29 +787,30 @@ header a, .copy { position: relative; }
     scrub(); settleSoon();
   }, { passive: false });
   let drag = null;
+  const zoomed = () => !!window.visualViewport && visualViewport.scale > 1.01;
   addEventListener("touchstart", e => {
     if (e.touches.length > 1) { if (drag) { drag = null; to(Math.round(state.p), 0.5); } return; }
     const y = e.touches[0].clientY, x0 = e.touches[0].clientX, c = chapters[shown], resume = busy() ? Math.round(target) : null, on = c.contains(e.target) ? c : null;
     if (glide) { glide.kill(); glide = null; } peeking = false;          // the finger holds the film where it is
     // on: the chapter whose text the finger is on (only it can scroll under this finger); could: whether that text could
     // scroll back or on when the finger came down (decided now, not at release, where iOS's rubber band skews scrollTop)
-    drag = { y, y0: y, x0, side: false, p: state.p, last: y, on, could: on ? [textScrolls(c, -1), textScrolls(c, 1)] : [false, false], moved: false, filmed: false, resume, arrive: resume === null ? null : arrive };
+    drag = { y, y0: y, x0, ax: x0, ay: y, side: false, p: state.p, last: y, on, could: on ? [textScrolls(c, -1), textScrolls(c, 1)] : [false, false], moved: false, filmed: false, resume, arrive: resume === null ? null : arrive };
     base = Math.round(state.p); target = state.p;
   }, { passive: true });
   addEventListener("touchmove", e => {
-    if (!drag || reduce || e.touches.length > 1) return;
-    const y = e.touches[0].clientY, c = chapters[shown], dir = Math.sign(drag.last - y);
+    if (!drag || reduce || e.touches.length > 1 || zoomed()) return;  // zoomed in, a finger pans the page, not the film
+    const y = e.touches[0].clientY, x = e.touches[0].clientX, c = chapters[shown], dir = Math.sign(drag.last - y);
     // On a chapter taller than its place, the finger scrolls the text; the film moves only once the text is at its edge.
     if (drag.on === c && textScrolls(c, dir)) {
       if (drag.filmed && Math.abs(state.p - base) > 0.001) { target = base; scrub(); }   // back into the text: the film returns to its figure
       if (Math.abs(drag.y0 - y) >= 8) drag.resume = null;               // reading here: stay here (a wobbling tap still resumes)
-      drag.y = drag.last = y; drag.p = base; drag.moved = false; return;
+      drag.y = drag.last = y; drag.p = drag.filmed ? base : state.p; drag.moved = false; drag.ax = x; drag.ay = y; return;   // from where the film is held
     }
-    if (drag.side) return;                                               // a sideways swipe is not the film's
+    const ax = Math.abs(x - drag.ax), ay = Math.abs(y - drag.ay);       // travel since the gesture began, or since the text let go
+    if (drag.side) { if (ay < 8 || ay <= 2 * ax) return; drag.side = false; drag.y = y; }   // sideways, until up or down clearly takes over
     if (!drag.moved && !drag.filmed) {                                   // the first 8 px decide: a tap's wobble, sideways, or the film
-      const dx = Math.abs(e.touches[0].clientX - drag.x0), dy = Math.abs(drag.y0 - y);
-      if (Math.max(dx, dy) < 8) return;
-      if (dx > 2 * dy) { drag.side = true; return; }                    // clearly sideways; a thumb's arc still counts as up or down
+      if (Math.max(ax, ay) < 8) return;
+      if (ax > 2 * ay) { drag.side = true; return; }                    // clearly sideways; a thumb's arc still counts as up or down
     }
     if (!drag.moved && Math.abs(drag.y - y) < 8) return;                 // back from the text: 8 px again before the film moves
     if (!drag.moved && !drag.filmed && busy()) {                         // a glide began under the resting finger: take it from here
@@ -817,8 +822,8 @@ header a, .copy { position: relative; }
   }, { passive: true });
   const release = e => {
     if (!drag) return;
-    const dy = drag.y - (e.changedTouches[0] || {}).clientY || 0;
-    if (reduce) { const d = Math.sign(dy); if (Math.abs(dy) > 48 && !drag.could[d > 0 ? 1 : 0]) to(Math.round(state.p) + d); }   // a swipe that scrolled the text stays
+    const end = e.changedTouches[0] || {}, dy = drag.y - end.clientY || 0, dx = end.clientX === undefined ? 0 : Math.abs(end.clientX - drag.x0);
+    if (reduce) { const d = Math.sign(dy); if (Math.abs(dy) > 48 && dx <= 2 * Math.abs(dy) && !zoomed() && !drag.could[d > 0 ? 1 : 0]) to(Math.round(state.p) + d); }   // not sideways, zoomed, or a swipe that scrolled the text
     else if (drag.moved && Math.abs(target - drag.p) > 0.01) { lastDir = Math.sign(target - drag.p); to(landing(Math.max(0.12, 36 / (innerHeight * 0.45))), 0.7); }
     else if (drag.resume !== null) to(drag.resume, undefined, drag.arrive);   // a tap during a glide: it carries on
     else { const rest = busy() ? target : state.p; if (Math.abs(rest - Math.round(rest)) > 0.001) to(Math.round(rest), 0.5); }   // never left between figures; a glide that began under the finger carries on
@@ -842,17 +847,18 @@ header a, .copy { position: relative; }
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;   // a new tab or window keeps the browser's way
     e.preventDefault(); goChapter(+a.dataset.go, true);
   });
-  // The envelope opens an email. A visitor tapping through the figures reaches it mid-rhythm, so the first tap on it
-  // within 3 s of the figure tap that brought the film there is taken as part of the rhythm, once; the next opens the
-  // mail app. Keyboard activation (detail 0) is never held back.
-  let lastTap = -1e9, holdMail = -1e9;
+  // The envelope opens an email. A visitor tapping through the figures reaches it mid-rhythm, so the first tap on it,
+  // while the film is on its way there or within 3 s of arriving, is taken as part of the rhythm, once; the next opens
+  // the mail app. Keyboard activation (detail 0) is never held back.
+  let lastTap = -1e9, lastPointer = "mouse";
+  svg.addEventListener("pointerdown", e => { lastPointer = e.pointerType; });
   svg.addEventListener("click", e => {
     const now = performance.now();
-    if (e.target.closest("a")) { if (e.detail && now < holdMail) { holdMail = -1e9; e.preventDefault(); } return; }
-    if (now - lastTap < 350) return;                                    // a double tap steps once
+    if (e.target.closest("a")) { if (e.detail && (holdArmed || now < holdMail)) { holdArmed = false; holdMail = -1e9; e.preventDefault(); } return; }
+    if (lastPointer === "touch" && now - lastTap < 350) return;         // a double tap steps once; quick clicks each step
     lastTap = now;
     const here = busy() ? Math.round(target) : Math.round(state.p);
-    if (here < LAST) { goChapter(here + 1); if (here + 1 === LAST) holdMail = now + 3000; }
+    if (here < LAST) { if (here + 1 === LAST) holdArmed = true; goChapter(here + 1); }
   });
   addEventListener("hashchange", () => { const k = chapters.findIndex(c => "#" + c.id === location.hash); if (k >= 0 && k !== shown) goChapter(k, true); });
 
