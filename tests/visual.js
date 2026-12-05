@@ -6,6 +6,7 @@
 const { suite, serve, desktop, CHAPTERS, differ } = require("./lib");
 
 const argv = process.argv.slice(2), at = argv.indexOf("--against"), against = at >= 0 ? argv[at + 1] : "origin/main";
+if (!against || against.startsWith("--")) { console.error("--against needs a git ref"); process.exit(2); }
 if (at >= 0) argv.splice(at, 2); process.argv.splice(2, Infinity, ...argv);
 
 suite(`visual (against ${against})`, async ({ br, base, ok }) => {

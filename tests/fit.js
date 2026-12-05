@@ -3,7 +3,7 @@
 // bars take height), a few with the notch's safe-area insets emulated.
 // Run: node tests/fit.js [WxH,...] [--ref <git ref>] [--url <base>]
 "use strict";
-const { suite, phone, desktop, CHAPTERS, go } = require("./lib");
+const { suite, phone, desktop, CHAPTERS, go, open } = require("./lib");
 
 const SIZES = [
   // [label, width, height, touch, safe-area insets left/right/bottom]
@@ -24,13 +24,13 @@ const SIZES = [
   ["desktop", 1440, 900, false],
 ];
 
-suite("fit", async ({ br, base, ok, only }) => {
+suite("fit", async ({ br, base, ok, only, declare }) => {
   for (const [label, w, h, touch, insets] of SIZES) {
-    if (only.length && !only.includes(`${w}x${h}`)) continue;
+    declare(`${w}x${h}`); if (only.length && !only.includes(`${w}x${h}`)) continue;
     const ctx = await br.newContext(touch ? phone(w, h) : desktop(w, h)), page = await ctx.newPage(), errors = [];
     page.on("pageerror", e => errors.push(e.message));
     if (insets) { const [left, right, bottom] = insets; await (await ctx.newCDPSession(page)).send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 0, left, right, bottom } }); }
-    await page.goto(base + "/", { waitUntil: "load" }); await page.waitForTimeout(2200);
+    await open(page, base + "/");
     const bad = [];
     for (const [i, id] of CHAPTERS.entries()) {
       if (i) await go(page, "#" + id);

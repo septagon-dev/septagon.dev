@@ -37,10 +37,10 @@ Every change goes through a pull request and a review before `main`, which is wh
 browsers really leave, with touch, as well as desktop windows:
 
 ```sh
-npm install -g playwright          # once (or `npx playwright install chromium` for its own browser)
+npm install -g playwright          # once; then `npx playwright install chromium`, unless /usr/bin/chromium is there
 node tests/run.js                  # every suite, about 15 minutes; exits 1 if anything fails
-node tests/touch.js drags,mail     # one suite, some of its groups
-node tests/touch.js drags --ref main   # the same tests against another version: a fix's test should fail there
+node tests/touch.js drags,mail     # one suite, some of its groups (a name that matches nothing fails)
+node tests/touch.js drags --ref 1eda31c   # against another version: a fix's test should fail on the commit before it
 ```
 
 - `fit.js`: every chapter fits at 15 sizes, from an iPhone SE in Safari to desktop. That includes phones held

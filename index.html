@@ -67,7 +67,7 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; letter-spacing: .01em; }
 .brand svg { width: 26px; height: 26px; color: var(--ink); }
 header nav a { text-decoration: none; color: var(--muted); font-size: 1rem; transition: color .25s; }
-:where(.mouse) header nav a:hover { color: var(--ink); }
+:where(.mouse, html:not(.js)) header nav a:hover { color: var(--ink); }
 
 .stage { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 96px); align-items: center; min-height: 0; }
 .art { order: 2; width: min(100%, 460px); justify-self: end; }
@@ -105,18 +105,18 @@ h1 span, h2 span { color: var(--muted); }
 .button svg { width: 0; height: 16px; opacity: 0; transition: width .35s var(--ease), opacity .25s; }
 .button:focus-visible { transform: translateY(-1px); box-shadow: 0 12px 32px -14px rgba(44, 95, 212, .6); gap: 10px; padding-right: 20px; }
 .button:focus-visible svg { width: 16px; opacity: 1; }
-:where(.mouse) .button:hover { transform: translateY(-1px); box-shadow: 0 12px 32px -14px rgba(44, 95, 212, .6); gap: 10px; padding-right: 20px; }
-:where(.mouse) .button:hover svg { width: 16px; opacity: 1; }
+:where(.mouse, html:not(.js)) .button:hover { transform: translateY(-1px); box-shadow: 0 12px 32px -14px rgba(44, 95, 212, .6); gap: 10px; padding-right: 20px; }
+:where(.mouse, html:not(.js)) .button:hover svg { width: 16px; opacity: 1; }
 .button:active { transform: translateY(0) scale(.98); }
 
 /* links: the underline draws itself in from the left */
 .link { text-decoration: none; background: linear-gradient(var(--blue), var(--blue)) 0 100% / 0 1px no-repeat, linear-gradient(var(--line), var(--line)) 0 100% / 100% 1px no-repeat;
   padding-bottom: 3px; transition: background-size .45s var(--ease), color .25s; }
 .link:focus-visible { background-size: 100% 1px, 100% 1px; color: var(--blue); }
-:where(.mouse) .link:hover { background-size: 100% 1px, 100% 1px; color: var(--blue); }
+:where(.mouse, html:not(.js)) .link:hover { background-size: 100% 1px, 100% 1px; color: var(--blue); }
 .copy { font: inherit; font-size: .86rem; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer;
   transition: color .25s, border-color .25s, background-color .25s; }
-:where(.mouse) .copy:hover { color: var(--ink); border-color: var(--ink); }
+:where(.mouse, html:not(.js)) .copy:hover { color: var(--ink); border-color: var(--ink); }
 .copy.done { color: var(--paper); background: var(--blue); border-color: var(--blue); }
 
 /* The mark. Without JavaScript (or GSAP): the logo, still. With them: seven pieces that fold into figures. */
@@ -145,7 +145,7 @@ html.js, html.js body { overscroll-behavior: none; }   /* dragging back down mus
 .swap { position: relative; display: inline-block; vertical-align: bottom; overflow: hidden; color: var(--blue); padding-bottom: .1em; margin-bottom: -.1em; white-space: nowrap; }
 .swap-in { display: inline-block; color: inherit; }
 #contact h2 .w { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 6' preserveAspectRatio='none'%3E%3Cpath d='M1 4.2 Q 9 1.4 18 3.6 T 39 2.8' fill='none' stroke='%236e9df2' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E") left 100% / 0 .3em no-repeat; transition: background-size .5s var(--ease); }
-:where(.mouse) #contact h2 .w:hover { background-size: 100% .3em; }
+:where(.mouse, html:not(.js)) #contact h2 .w:hover { background-size: 100% .3em; }
 @media (prefers-reduced-motion: reduce) { .w, #mobile h2, #mobile .lede, #platformkit h2, #contact h2 .w { transition: none; } }
 .mono { font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace; font-size: .9em; letter-spacing: -.02em; }
 .c.caret { box-shadow: .07em 0 0 0 var(--blue); }
@@ -164,7 +164,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }   /* a headi
 .steps a { display: inline-flex; gap: 8px; align-items: baseline; text-decoration: none; color: var(--muted); padding-block: 4px; position: relative; transition: color .25s; }
 .steps a span { font-variant-numeric: tabular-nums; font-size: .78rem; }
 .steps a::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 1px; background: var(--ink); transform: scaleX(0); transform-origin: left; transition: transform .5s var(--ease); }
-:where(.mouse) .steps a:hover { color: var(--ink); }
+:where(.mouse, html:not(.js)) .steps a:hover { color: var(--ink); }
 .steps a[aria-current="step"] { color: var(--ink); }
 .steps a[aria-current="step"]::after { transform: scaleX(1); }
 .steps .hint { margin-left: auto; color: var(--muted); font-size: .85rem; transition: opacity .6s; }
@@ -249,7 +249,8 @@ html:not(.js) .steps { display: none; }
    so each takes a tap of about 44 px without moving anything. Spaced so neighbours' margins do not overlap. */
 header a, .copy { position: relative; }
 .steps > a::before, header a::before, .copy::before { content: ""; position: absolute; inset: -12px -9px; }
-.steps > a::before { inset: -8px -9px -7px; }   /* within the row's padding in every tier, or the page could scroll */
+.steps > a::before { inset: -8px -9px -7px; }   /* 7 px down stays within the row's bottom padding in every tier, so the page
+   cannot scroll; 8 px up reaches at most 3 px above the row in the tightest tiers */
 .copy::before { inset: -6px 0; }           /* 60 px wide already; taller only, within the chapter's padding, or it would scroll */
 @media (max-width: 640px) and (min-width: 340px) { .steps { column-gap: 26px; } .steps > a::before { inset: -8px -13px -7px; } }
 /* the figure's square is held from the first paint, so the text does not drop when the film is built */
@@ -418,7 +419,7 @@ header a, .copy { position: relative; }
     };
     try { await navigator.clipboard.writeText(copy.dataset.mail); say("Copied — talk soon", "Copied", "✓"); copy.classList.add("done"); status.textContent = "Email address copied."; copied(); }
     catch { const r = document.createRange(); r.selectNodeContents(document.getElementById("mail")); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-      say("Selected"); status.textContent = "Email address selected; copy it with your keyboard."; }
+      say("Selected", "Copy"); copy.classList.remove("done"); status.textContent = "Email address selected; copy it with your keyboard."; }
     clearTimeout(copyTimer);
     copyTimer = setTimeout(() => { copy.textContent = "Copy"; copy.classList.remove("done"); }, 2600);
   });
