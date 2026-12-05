@@ -20,17 +20,24 @@ suite("page", async ({ br, base, ok, group }) => {
       const visible = await page.evaluate(() => [...document.querySelectorAll(".chapter")].filter(c => getComputedStyle(c).visibility !== "hidden").length);
       ok("GSAP fails to load: every chapter shown, the still logo coloured", visible === 7 && await stillColoured(page), `${visible} chapters`); await ctx.close();
     }
-    // The film's plain fallback, reached two ways: GSAP loads but defines nothing, or the film throws while starting.
-    // A chapter left opens at its heading when returned to.
-    for (const [how, gsap, morph] of [["GSAP empty", "", null], ["the film throws", "window.gsap = { registerPlugin() { throw new Error('broken'); } };", "window.MorphSVGPlugin = {};"]]) {
+    // The film's plain fallback, reached two ways: GSAP loads but defines nothing; or the film throws once it has started
+    // changing the page (the stub accepts everything until the first tween, then throws), so the fallback's clean-up must
+    // undo the film. A chapter left opens at its heading when returned to.
+    const late = `const chain = new Proxy(function () {}, { get: (t, k) => k === "then" ? undefined : k === Symbol.toPrimitive ? () => 0 : chain, apply: () => chain });
+      window.gsap = new Proxy({}, { get: (t, k) => k === "to" ? () => { window.__reached = true; throw new Error("broken"); } : k === "registerPlugin" ? () => {} : chain });`;
+    for (const [how, gsap, morph] of [["GSAP empty", "", null], ["the film throws once started", late, "window.MorphSVGPlugin = {};"]]) {
       const ctx = await br.newContext(phone(360, 640)); await bigText(ctx);
       await ctx.route(/gsap\.min\.js$/, r => r.fulfill({ status: 200, contentType: "text/javascript", body: gsap }));
       if (morph !== null) await ctx.route(/MorphSVGPlugin\.min\.js$/, r => r.fulfill({ status: 200, contentType: "text/javascript", body: morph }));
       const page = await ctx.newPage(); await page.goto(base + "/#platformkit", { waitUntil: "load" }); await page.waitForTimeout(1200);
-      const set = await page.evaluate(() => { const c = document.querySelector("#platformkit"); c.scrollTop = 60; return { top: c.scrollTop, film: document.documentElement.classList.contains("film"), on: c.classList.contains("on") }; });
+      const set = await page.evaluate(() => { const c = document.querySelector("#platformkit"); c.scrollTop = 60;
+        return { top: c.scrollTop, film: document.documentElement.classList.contains("film"), on: c.classList.contains("on"), reached: !!window.__reached,
+          origami: getComputedStyle(document.getElementById("origami")).display, still: getComputedStyle(document.getElementById("mark-still")).display,
+          inline: [...document.querySelectorAll(".chapter *")].some(n => n.style.opacity || n.style.transform) }; });
       await page.locator('.steps [data-go="3"]').click(); await page.waitForTimeout(300); await page.locator('.steps [data-go="2"]').click(); await page.waitForTimeout(300);
       const top = await page.evaluate(() => document.querySelector("#platformkit").scrollTop);
-      ok(`plain fallback (${how}): a chapter returned to opens at its heading`, set.top === 60 && set.on && !set.film && top === 0, `scrolled to ${set.top}, film ${set.film}, then scrollTop ${top}`); await ctx.close();
+      const clean = !set.film && set.origami === "none" && set.still !== "none" && !set.inline && (how === "GSAP empty" || set.reached);
+      ok(`plain fallback (${how}): the still logo, plain text, a chapter returned to opens at its heading`, set.top === 60 && set.on && clean && top === 0, JSON.stringify({ ...set, then: top })); await ctx.close();
     }
     { // without JavaScript: a plain stacked page that scrolls, no sideways scroll, the still logo coloured
       const ctx = await br.newContext(phone(390, 664, { javaScriptEnabled: false })), page = await ctx.newPage(); await page.goto(base + "/", { waitUntil: "load" });
@@ -63,10 +70,11 @@ suite("page", async ({ br, base, ok, group }) => {
       await open(page, base + "/");
       await page.focus("#home .actions a"); await page.keyboard.press("End");
       // only once the film has left the first chapter (its focus then falls to the page) does the visitor move it
-      await page.waitForFunction(() => document.querySelector(".chapter.on").id !== "home" && document.activeElement === document.body, null, { timeout: 5000 });
-      await page.focus("header nav a"); await settled(page, "contact");
+      const fell = await page.waitForFunction(() => document.querySelector(".chapter.on").id !== "home" && document.activeElement === document.body, null, { timeout: 5000 }).then(() => true, () => false);
+      const at = fell ? await page.evaluate(() => { document.querySelector("header nav a").focus(); return document.querySelector(".chapter.on").id; }) : null;
+      if (fell) await settled(page, "contact");
       const e = await page.evaluate(() => ({ on: document.querySelector(".chapter.on").id, header: !!document.activeElement.closest("header") }));
-      ok("End, then focus moved to the header mid-glide (after it fell to the page): it stays there", e.on === "contact" && e.header, JSON.stringify(e)); await ctx.close(); }
+      ok("End, then focus moved to the header mid-glide (after it fell to the page): it stays there", fell && at !== "contact" && e.on === "contact" && e.header, JSON.stringify({ fell, movedAt: at, ...e })); await ctx.close(); }
     { // tap Contact, then Copy as it arrives: focus stays on Copy
       const ctx = await br.newContext(phone(390, 664)); await ctx.grantPermissions(["clipboard-read", "clipboard-write"]); const page = await ctx.newPage();
       await open(page, base + "/");
@@ -84,16 +92,21 @@ suite("page", async ({ br, base, ok, group }) => {
       res.push(`${w}: "${label}"${h === h0 ? "" : ` grew ${h0}→${h}px`}`); await ctx.close();
     }
     ok("copying at eight phone widths: the line never grows", !res.some(s => s.includes("grew")), res.join("; "));
+    // a copy that fails, a second after one that worked (the blue still showing): blue gone, the line unchanged, the
+    // address selected, and "Selected" (or "Copy" where it would wrap; never a success label)
     const fails = [];
     for (const w of [320, 344, 352, 360, 375, 430]) {
       const ctx = await br.newContext(phone(w, 664)), page = await ctx.newPage();
-      await page.addInitScript(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("denied")) } }); });
+      await page.addInitScript(() => { window.__deny = false; Object.defineProperty(navigator, "clipboard", { value: { writeText: () => window.__deny ? Promise.reject(new Error("denied")) : Promise.resolve() } }); });
       await open(page, base + "/#contact"); const h0 = await page.evaluate(() => document.querySelector("#contact .actions").offsetHeight);
       await page.locator("#copy").tap(); await page.waitForTimeout(300);
+      const first = await page.evaluate(() => document.getElementById("copy").classList.contains("done"));
+      await page.evaluate(() => { window.__deny = true; }); await page.locator("#copy").tap(); await page.waitForTimeout(300);
       const r = await page.evaluate(() => ({ h: document.querySelector("#contact .actions").offsetHeight, label: document.getElementById("copy").textContent, done: document.getElementById("copy").classList.contains("done"), selected: String(getSelection()).includes("@") }));
-      fails.push(`${w}: "${r.label}"${r.h === h0 ? "" : ` grew ${h0}→${r.h}px`}${r.done ? " blue" : ""}${r.selected ? "" : " not selected"}`); await ctx.close();
+      const bad = !first || r.done || r.h !== h0 || !r.selected || !["Selected", "Copy"].includes(r.label) || (w >= 375 && r.label !== "Selected");
+      fails.push(`${w}: "${r.label}"${first ? "" : " (the first copy showed no blue)"}${r.h === h0 ? "" : ` grew ${h0}→${r.h}px`}${r.done ? " blue" : ""}${r.selected ? "" : " not selected"}${bad ? " BAD" : ""}`); await ctx.close();
     }
-    ok("a copy that fails: the address selected, the line unchanged, no blue tick", !fails.some(f => / grew| blue| not selected|✓/.test(f)), fails.join("; "));
+    ok("a copy that fails after one that worked: no blue, the line unchanged, the address selected, \"Selected\" where it fits", !fails.some(f => f.includes("BAD")), fails.join("; "));
   });
   await group("scroll", async () => {
     const big = async (dev = phone(360, 640)) => { const ctx = await br.newContext(dev); await bigText(ctx); return [ctx, await ctx.newPage()]; };
@@ -142,6 +155,14 @@ suite("page", async ({ br, base, ok, group }) => {
     const b = await p2.locator('.steps [data-go="2"]').boundingBox(); await p2.mouse.move(10, 10); await p2.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p2.waitForTimeout(400);
     const h = await p2.evaluate(() => ({ hover: matchMedia("(hover: hover)").matches, three: getComputedStyle(document.querySelector('.steps [data-go="2"]')).color, current: getComputedStyle(document.querySelector('.steps [aria-current="step"]')).color }));
     ok("a mouse on a touch-first device (an iPad with a trackpad) still gets hover", !h.hover && h.three === h.current, JSON.stringify(h)); await c2.close();
+    // without JavaScript: a desktop mouse gets hover; a tap on a touch screen leaves none behind
+    const c3 = await br.newContext(desktop(1280, 800, { javaScriptEnabled: false })), p3 = await c3.newPage(); await p3.goto(base + "/", { waitUntil: "load" });
+    const nav = p3.locator("header nav a"), before = await nav.evaluate(a => getComputedStyle(a).color); await nav.hover(); await p3.waitForTimeout(400);
+    const after = await nav.evaluate(a => getComputedStyle(a).color); await c3.close();
+    const c4 = await br.newContext(phone(390, 664, { javaScriptEnabled: false })), p4 = await c4.newPage(); await p4.goto(base + "/", { waitUntil: "load" });
+    const link = p4.locator("#studio .link").first(), muted = await link.evaluate(a => getComputedStyle(a).color); await link.tap(); await p4.waitForTimeout(400);
+    const tapped = await link.evaluate(a => getComputedStyle(a).color); await c4.close();
+    ok("without JavaScript: a mouse gets hover, a tap on a touch screen leaves none", before !== after && tapped === muted, `mouse ${before} → ${after}; tap ${muted} → ${tapped}`);
   });
   await group("hint", async () => { // the swipe hint is for the first step only: gone after a deep link, and after a reduced-motion swipe
     const ctx = await br.newContext(phone(390, 664)), page = await ctx.newPage(); await open(page, base + "/#contact");

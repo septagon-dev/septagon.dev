@@ -7,6 +7,7 @@ const { spawnSync } = require("child_process"), path = require("path");
 const pass = [], argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
   if ((argv[i] === "--ref" || argv[i] === "--url") && argv[i + 1] && !argv[i + 1].startsWith("--")) pass.push(argv[i], argv[++i]);
+  else if (argv[i] === "--ref" || argv[i] === "--url") { console.error(`${argv[i]} needs a value`); process.exit(2); }
   else { console.error(`run.js takes only --ref <git ref> and --url <base>; for "${argv[i]}", run its suite (tests/<suite>.js)`); process.exit(2); }
 }
 const failed = [];

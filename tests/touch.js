@@ -100,17 +100,18 @@ suite("touch", async ({ br, base, ok, group }) => {
     { // a finger resting on the screen when a deep link's glide starts does not stop it
       const ctx = await br.newContext(dev), page = await ctx.newPage(), touch = await finger(ctx, page);
       await page.goto(base + "/#ai", { waitUntil: "load" }); await page.waitForTimeout(600);
+      const t = await page.evaluate(() => performance.now());              // the glide starts 1.1 s after the script ran
       await touch("touchStart", [[370, 600]]); await page.waitForTimeout(1100); await touch("touchEnd", []); await page.waitForTimeout(4000);
-      const on = await shown(page); ok("a deep link with a finger resting: arrives", on === "ai", "→ " + on); await ctx.close();
+      const on = await shown(page); ok("a deep link with a finger resting from before its glide: arrives", t < 1050 && on === "ai", `finger down at ${Math.round(t)} ms, → ${on}`); await ctx.close();
     }
     { // a finger that then moves takes the film from where it is, and lets go on a figure
       const ctx = await br.newContext(dev), page = await ctx.newPage(), touch = await finger(ctx, page);
-      await page.goto(base + "/#ai", { waitUntil: "load" }); await page.waitForTimeout(600); await touch("touchStart", [[370, 600]]); await page.waitForTimeout(800);
+      await page.goto(base + "/#ai", { waitUntil: "load" }); await page.waitForTimeout(600); const t = await page.evaluate(() => performance.now()); await touch("touchStart", [[370, 600]]); await page.waitForTimeout(800);
       const grabbed = await shown(page);
       for (let d = 3; d <= 30; d += 3) { await touch("touchMove", [[370, 600 - d]]); await page.waitForTimeout(16); }
       await touch("touchEnd", []); await page.waitForTimeout(3000);
       const on = await shown(page), fig = await figure(page, refs), i0 = CHAPTERS.indexOf(grabbed), i1 = CHAPTERS.indexOf(on);
-      ok("a deep link grabbed mid-glide: rests on a figure near where it was grabbed", fig === on && i1 >= i0 && i1 <= i0 + 2, `grabbed at ${grabbed}, rests on ${on}, figure ${fig}`); await ctx.close();
+      ok("a deep link grabbed mid-glide: rests on a figure near where it was grabbed", t < 1050 && fig === on && i1 >= i0 && i1 <= i0 + 2, `grabbed at ${grabbed}, rests on ${on}, figure ${fig}`); await ctx.close();
     }
   });
   await group("gestures", async () => {
@@ -178,7 +179,8 @@ suite("touch", async ({ br, base, ok, group }) => {
     }
     const ctx = await br.newContext(desktop(1280, 800)), page = await ctx.newPage(); await page.addInitScript(mailSpy);
     await open(page, base + "/#ai");
-    const b = await page.locator(".art").boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(1800);
+    const b = await page.locator(".art").boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    await page.waitForFunction(() => document.getElementById("origami").classList.contains("mail"), null, { timeout: 6000 }); await page.waitForTimeout(200);
     await page.focus(".t-mail"); await page.keyboard.press("Enter"); await page.waitForTimeout(300);
     const m = await page.evaluate(() => window.__mail || []); ok("Enter on the envelope link right after arriving: opens mail", m[m.length - 1] === "opened", JSON.stringify(m)); await ctx.close();
   });

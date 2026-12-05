@@ -107,8 +107,9 @@ async function settled(page, id, timeout = 10000) {
     prev = shot; await page.waitForTimeout(150);
   }
 }
-// Loads a page (base + "/" or base + "/#chapter") and waits for the film to rest on that chapter.
-const open = async (page, url) => { await page.goto(url, { waitUntil: "load" }); const h = new URL(url).hash; await settled(page, h ? h.slice(1) : "home"); };
+// Loads a page (base + "/" or base + "/#chapter") afresh, and waits for the film to rest on that chapter. (A goto that
+// changes only the #hash of the current URL would not reload: the film would carry on from before.)
+const open = async (page, url) => { await page.goto("about:blank"); await page.goto(url, { waitUntil: "load" }); const h = new URL(url).hash; await settled(page, h ? h.slice(1) : "home"); };
 // Moves to a chapter by its hash; waits for the film to rest there, or a fixed time to act mid-glide.
 const go = async (page, hash, wait) => { await page.evaluate(h => { location.hash = h; }, hash); if (wait === undefined) await settled(page, hash.slice(1)); else await page.waitForTimeout(wait); };
 

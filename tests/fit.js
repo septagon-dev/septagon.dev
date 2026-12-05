@@ -30,9 +30,9 @@ suite("fit", async ({ br, base, ok, only, declare }) => {
     const ctx = await br.newContext(touch ? phone(w, h) : desktop(w, h)), page = await ctx.newPage(), errors = [];
     page.on("pageerror", e => errors.push(e.message));
     if (insets) { const [left, right, bottom] = insets; await (await ctx.newCDPSession(page)).send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 0, left, right, bottom } }); }
-    await open(page, base + "/");
+    try { await open(page, base + "/"); } catch (e) { ok(`${w}x${h} ${label}: every chapter fits`, false, e.message.split("\n")[0]); await ctx.close(); continue; }
     const bad = [];
-    for (const [i, id] of CHAPTERS.entries()) {
+    try { for (const [i, id] of CHAPTERS.entries()) {
       if (i) await go(page, "#" + id);
       const r = await page.evaluate(() => {
         const ch = document.querySelector(".chapter.on"), steps = document.querySelector(".steps").getBoundingClientRect(), art = document.querySelector(".art").getBoundingClientRect();
@@ -47,7 +47,7 @@ suite("fit", async ({ br, base, ok, only, declare }) => {
       if (r.onNames > 0) bad.push(`${id}: text ${r.onNames}px over the chapter names`);
       if (r.artOver > 0) bad.push(`${id}: figure overlaps ${r.artOver}px`);
       if (r.rows > 1 && i === 0) bad.push(`the chapter numbers take ${r.rows} lines`);
-    }
+    } } catch (e) { bad.push(e.message.split("\n")[0]); }
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (sideways > 0) bad.push(`page scrolls sideways by ${sideways}px`);
     if (errors.length) bad.push(`script errors: ${errors.join("; ")}`);

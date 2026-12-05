@@ -40,7 +40,7 @@ browsers really leave, with touch, as well as desktop windows:
 npm install -g playwright          # once; then `npx playwright install chromium`, unless /usr/bin/chromium is there
 node tests/run.js                  # every suite, about 15 minutes; exits 1 if anything fails
 node tests/touch.js drags,mail     # one suite, some of its groups (a name that matches nothing fails)
-node tests/touch.js drags --ref 1eda31c   # against another version: a fix's test should fail on the commit before it
+node tests/page.js focus --ref 1eda31c    # against another version: a fix's test fails on the commit before it
 ```
 
 - `fit.js`: every chapter fits at 15 sizes, from an iPhone SE in Safari to desktop. That includes phones held
