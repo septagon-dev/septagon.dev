@@ -813,8 +813,9 @@ header a, .copy { position: relative; }
     if (glide) { glide.kill(); glide = null; } peeking = false;          // the finger holds the film where it is
     // on: the chapter whose text the finger is on (only it can scroll under this finger); could: whether that text could
     // scroll back or on when the finger came down (decided now, not at release, where iOS's rubber band skews scrollTop)
-    // side: null until the first 8 px decide, then whether the film follows the finger across (from x) or up and down
-    drag = { y, y0: y, x0, x: x0, side: null, p: state.p, last: y, on, could: on ? [textScrolls(c, -1), textScrolls(c, 1)] : [false, false], moved: false, filmed: false, resume, arrive: resume === null ? null : arrive };
+    // side: null until the first 8 px decide, then whether the film follows the finger across (from x) or up and down;
+    // top: where that text was scrolled, to tell reading from turning the page
+    drag = { y, y0: y, x0, x: x0, side: null, p: state.p, last: y, on, top: on ? c.scrollTop : 0, could: on ? [textScrolls(c, -1), textScrolls(c, 1)] : [false, false], moved: false, filmed: false, resume, arrive: resume === null ? null : arrive };
     base = Math.round(state.p); target = state.p;
   }, { passive: true });
   addEventListener("touchmove", e => {
@@ -825,14 +826,15 @@ header a, .copy { position: relative; }
       if (Math.max(ax, ay) < 8) return;
       drag.side = ax > 2 * ay;                                           // clearly across; a thumb's arc still counts as up or down
     }
-    // Across, the film follows the finger like a page: to the left moves on, to the right goes back. The text never scrolls
-    // across, so it does not hold the film. Whichever way clearly takes over since the finger came down wins, counted from
-    // there: up or down after a start across (an L-shaped swipe), or across after a diagonal first step, as long as up or
-    // down has not gone far enough to change the chapter.
-    if (drag.side && ay >= 8 && ay > 2 * ax) { drag.side = false; drag.y = drag.y0; }
+    // Across, the film follows the finger like a page: to the left moves on, to the right goes back. Whichever way clearly
+    // takes over since the finger came down wins, counted from there, as long as the other has not gone far enough to change
+    // the chapter: up or down after a start across (an L-shaped swipe), or across after a diagonal first step.
+    if (drag.side && ay >= 8 && ay > 2 * ax && Math.abs(target - drag.p) < commit(true)) { drag.side = false; drag.y = drag.y0; }
     else if (!drag.side && ax >= 8 && ax > 2 * ay && Math.abs(target - drag.p) < commit(false)) { drag.side = true; drag.x = drag.x0; }
     if (drag.side) {
-      if (!drag.moved && busy()) { glide.kill(); glide = null; base = Math.round(state.p); drag.p = target = state.p; drag.x = x; }   // a glide began under the resting finger
+      // The text scrolls only up and down; once it has scrolled under this finger, the finger is reading: the film stays.
+      if (drag.on && Math.abs(drag.on.scrollTop - drag.top) > 8) { if (Math.abs(target - base) > 0.001) { target = base; scrub(); } return; }
+      if (!drag.moved && !drag.filmed && busy()) { glide.kill(); glide = null; base = Math.round(state.p); drag.p = target = state.p; drag.x = x; }   // a glide began under the resting finger
       drag.moved = drag.filmed = true;
       target = clamp(drag.p + (drag.x - x) / (innerWidth * 0.45), Math.max(0, base - 1), Math.min(LAST, base + 1));
       begin(); scrub(); return;
@@ -866,7 +868,7 @@ header a, .copy { position: relative; }
     drag = null;
   };
   addEventListener("touchend", release, { passive: true });
-  addEventListener("touchcancel", () => { if (drag) { drag = null; to(Math.round(state.p), 0.5); } }, { passive: true });
+  addEventListener("touchcancel", () => { if (drag) { drag = null; to(base, 0.5); } }, { passive: true });   // the system took the touch (an edge swipe): back to where it began
 
   // keys, the chapter links, and clicks on the figure glide through the same film, stepping from where it is heading
   addEventListener("keydown", e => {
