@@ -852,8 +852,8 @@ header a, .copy { position: relative; }
     // decide the way, by the finger's travel as the film would take it (not past the first or last chapter; up or down on
     // text that could scroll that way carries nothing, as the text holds the film with motion while it can scroll), and
     // the release moves the film.
-    const travel = (d, span) => Math.abs(clamp(drag.p + d / (span * 0.45), 0, LAST) - drag.p);
-    const held = !reduce ? Math.abs(target - drag.p) : drag.side ? travel(drag.x0 - x, innerWidth) : drag.on === c && drag.could[y < drag.y0 ? 1 : 0] ? 0 : travel(drag.y0 - y, innerHeight);
+    const carried = (d, span) => Math.abs(clamp(drag.p + d / (span * 0.45), 0, LAST) - drag.p);
+    const held = !reduce ? Math.abs(target - drag.p) : drag.side ? carried(drag.x0 - x, innerWidth) : drag.on === c && drag.could[y < drag.y0 ? 1 : 0] ? 0 : carried(drag.y0 - y, innerHeight);
     const was = drag.side, side = steer(ax, ay, held);
     if (side !== was) { drag.side = side; if (side) drag.x = drag.x0; else drag.y = drag.y0; }
     if (drag.loose && Math.max(ax, ay) >= 48 && (ax > 2 * ay || ay > 2 * ax)) drag.loose = false;
