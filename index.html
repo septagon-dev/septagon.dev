@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Septagon · Software studio</title>
+<title>Septagon · Software studio: applications, platforms and AI</title>
 <meta name="description" content="Septagon is a software studio. We build software products and the foundations that support them, and keep PlatformKit, our multi-tenant SaaS foundation in Go, open source.">
 <link rel="canonical" href="https://septagon.dev/">
 <meta name="theme-color" content="#f6f8fc" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#080c18" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Septagon">
 <meta property="og:url" content="https://septagon.dev/">
 <meta property="og:title" content="Septagon · Software studio">
 <meta property="og:description" content="We build software products, and the foundations that support them.">
@@ -18,6 +19,38 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The Septagon mark, seven blue blades around an aperture, beside the line: We build software products, and the foundations that support them.">
 <meta name="twitter:card" content="summary_large_image">
+<!-- For search engines and AI answers, not shown on the page: which Septagon this is (the name is shared), who founded
+     it (their CV), where it works (COMUM Cowork, Aveiro), and the site's name in results. -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://septagon.dev/#organization",
+      "name": "Septagon",
+      "url": "https://septagon.dev/",
+      "logo": "https://septagon.dev/apple-touch-icon.png",
+      "description": "A software studio. We build software products and the foundations that support them: websites and applications, PlatformKit (our open-source multi-tenant SaaS foundation in Go), infrastructure as code, and language models on hardware our clients control.",
+      "email": "joao.rufino@septagon.dev",
+      "address": { "@type": "PostalAddress", "addressLocality": "Aveiro", "addressCountry": "PT" },
+      "location": { "@type": "Place", "name": "COMUM Cowork", "url": "https://comumcowork.com/",
+        "address": { "@type": "PostalAddress", "addressLocality": "Aveiro", "addressCountry": "PT" } },
+      "founder": { "@type": "Person", "name": "João Rufino", "url": "https://joao.septagon.dev" },
+      "knowsAbout": ["Web applications", "Multi-tenant SaaS", "Go", "React Native", "Kubernetes", "Infrastructure as code", "Self-hosted language models"],
+      "sameAs": ["https://github.com/septagon-oss", "https://www.linkedin.com/company/septagondev"]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://septagon.dev/#website",
+      "name": "Septagon",
+      "url": "https://septagon.dev/",
+      "inLanguage": "en",
+      "publisher": { "@id": "https://septagon.dev/#organization" }
+    }
+  ]
+}
+</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
