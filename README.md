@@ -54,7 +54,11 @@ node tests/page.js focus --ref 1eda31c    # against another version: a fix's tes
   - `reduced`: reduced motion.
 - `page.js`: everything around the film. Groups:
   - `failures`: a missing font, GSAP missing or broken, no JavaScript;
-  - `ai`, `focus` and `copy`;
+  - `ai`, `names`, `focus` and `copy`: headings' names for screen readers, where focus goes, copying the address;
+  - `told`: what a screen reader is told when the chapter changes without a link;
+  - `keys`: on enlarged text, up and down read the chapter first; Shift; pinch-zoomed in;
+  - `wide`: text at 150–200% on phones never runs past the edge;
+  - `forced`: Windows high contrast still marks the current chapter;
   - `scroll`: the fade and the wheel;
   - `targets`, `hover` and `hint`: tap targets, hover after a tap, the swipe hint;
   - `loading`: layout shift on a slow phone.
