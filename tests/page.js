@@ -1,5 +1,7 @@
 // The page around the film: failures that degrade, focus, copying, the text's scrolling, targets for a finger, hover,
-// the hint, loading. Groups: failures ai focus copy scroll targets hover hint loading.
+// the hint, loading; and for visitors who don't swipe or don't see the page: headings' names, keys, what a screen reader
+// is told, large text, forced colours. Groups: failures ai names focus told keys wide forced copy scroll targets hover
+// hint loading.
 // Run: node tests/page.js [group ...] [--ref <git ref>] [--url <base>]
 "use strict";
 const { suite, phone, desktop, bigText, finger, slowDrag, shown, settled, go, open } = require("./lib");
@@ -37,19 +39,48 @@ suite("page", async ({ br, base, ok, group }) => {
       await page.locator('.steps [data-go="3"]').click(); await page.waitForTimeout(300); await page.locator('.steps [data-go="2"]').click(); await page.waitForTimeout(300);
       const top = await page.evaluate(() => document.querySelector("#platformkit").scrollTop);
       const clean = !set.film && set.origami === "none" && set.still !== "none" && !set.inline && (how === "GSAP empty" || set.reached);
-      ok(`plain fallback (${how}): the still logo, plain text, a chapter returned to opens at its heading`, set.top === 60 && set.on && clean && top === 0, JSON.stringify({ ...set, then: top })); await ctx.close();
+      ok(`plain fallback (${how}): the still logo, plain text, a chapter returned to opens at its heading`, set.top === 60 && set.on && clean && top === 0, JSON.stringify({ ...set, then: top }));
+      // only the links work: the hint (scroll, swipe) is gone, and a chapter link takes focus to the chapter's heading
+      const f = await page.evaluate(() => ({ focus: document.activeElement.id, hintGone: document.getElementById("hint").classList.contains("gone") }));
+      ok(`plain fallback (${how}): no hint; a chapter link moves focus to the chapter's heading`, f.focus === "t-pk" && f.hintGone, JSON.stringify(f)); await ctx.close();
     }
     { // without JavaScript: a plain stacked page that scrolls, no sideways scroll, the still logo coloured
       const ctx = await br.newContext(phone(390, 664, { javaScriptEnabled: false })), page = await ctx.newPage(); await page.goto(base + "/", { waitUntil: "load" });
       const s = await page.evaluate(() => ({ scrolls: document.documentElement.scrollHeight > innerHeight, chapters: [...document.querySelectorAll(".chapter")].filter(c => c.offsetHeight > 0).length, sideways: document.documentElement.scrollWidth > innerWidth }));
       ok("no JavaScript: a stacked page, every chapter, no sideways scroll, the logo coloured", s.scrolls && s.chapters === 7 && !s.sideways && await stillColoured(page), JSON.stringify(s)); await ctx.close();
     }
+    { // the plain fallback on the first chapter: no hint to scroll or swipe, which would do nothing (only the links work)
+      const ctx = await br.newContext(phone(390, 664)); await ctx.route(/gsap\.min\.js$/, r => r.fulfill({ status: 200, contentType: "text/javascript", body: "" })); const page = await ctx.newPage();
+      await page.goto(base + "/", { waitUntil: "load" }); await page.waitForTimeout(800);
+      const h = await page.evaluate(() => ({ film: document.documentElement.classList.contains("film"), hintGone: document.getElementById("hint").classList.contains("gone") }));
+      ok("plain fallback on the first chapter: no hint", !h.film && h.hintGone, JSON.stringify(h)); await ctx.close();
+    }
+    { // without JavaScript, or when a script fails, there is no Copy button: it would do nothing
+      const got = [];
+      for (const [how, o, block] of [["no JavaScript", { javaScriptEnabled: false }, false], ["GSAP fails to load", {}, true]]) {
+        const ctx = await br.newContext(phone(390, 664, o)); if (block) await ctx.route(/gsap\.min\.js$/, r => r.abort()); const page = await ctx.newPage();
+        await page.goto(base + "/#contact", { waitUntil: "load" }); await page.waitForTimeout(800);
+        got.push(`${how}: Copy ${await page.locator("#copy").isVisible() ? "shown" : "hidden"}`); await ctx.close();
+      }
+      ok("no JavaScript, or GSAP failing: no Copy button", got.every(g => g.endsWith("hidden")), got.join("; "));
+    }
   });
-  await group("ai", async () => { // the AI heading's name stays "on your terms" while its last word turns
-    const ctx = await br.newContext(phone(390, 664)), page = await ctx.newPage(); await page.goto(base + "/#ai", { waitUntil: "load" });
+  await group("ai", async () => { // the AI heading's name, as a screen reader gets it, stays "on your terms" while its last word turns
+    const ctx = await br.newContext(phone(390, 664)), page = await ctx.newPage(); await open(page, base + "/#ai");   // shown: a hidden chapter has no name
     const names = new Set(), words = new Set();
-    for (let i = 0; i < 24; i++) { await page.waitForTimeout(500); const r = await page.evaluate(() => { const h = document.querySelector("#ai h2"); return [h.getAttribute("aria-label") || h.textContent, document.querySelector("#ai .swap").textContent]; }); names.add(r[0]); words.add(r[1]); }
+    for (let i = 0; i < 24; i++) { await page.waitForTimeout(500); names.add(await page.locator("#ai h2").ariaSnapshot()); words.add(await page.evaluate(() => document.querySelector("#ai .swap").textContent)); }
     ok("the AI heading: one name while the word turns", names.size === 1 && [...names][0].includes("your terms") && words.size > 1, `names ${JSON.stringify([...names])}, ${words.size} words seen`); await ctx.close();
+  });
+  await group("names", async () => { // each heading is named by its text, as the page has it without the script, with no aria-label
+    const plain = await br.newContext(desktop(1280, 800, { javaScriptEnabled: false })), pp = await plain.newPage(); await pp.goto(base + "/", { waitUntil: "load" });
+    const want = await pp.evaluate(() => Object.fromEntries([...document.querySelectorAll(".chapter")].map(c => [c.id, c.querySelector("h1, h2").textContent.replace(/\s+/g, " ").trim()]))); await plain.close();
+    const ctx = await br.newContext(desktop(1280, 800)), page = await ctx.newPage(); const bad = [];
+    for (const [id, text] of Object.entries(want)) {
+      await open(page, base + "/#" + id); const h = page.locator(`#${id} :is(h1, h2)`);
+      const snap = await h.ariaSnapshot(), label = await h.getAttribute("aria-label");
+      if (!snap.includes(`heading "${text}"`) || label !== null) bad.push(`${id}: ${snap.split("\n")[0]}${label !== null ? " (aria-label)" : ""}`);
+    }
+    ok("every heading is named by its own text, without aria-label", bad.length === 0, bad.join("; ") || "7 headings"); await ctx.close();
   });
   await group("focus", async () => {
     { const ctx = await br.newContext(desktop(1280, 800)), page = await ctx.newPage(); await open(page, base + "/");
@@ -75,12 +106,91 @@ suite("page", async ({ br, base, ok, group }) => {
       if (fell) await settled(page, "contact");
       const e = await page.evaluate(() => ({ on: document.querySelector(".chapter.on").id, header: !!document.activeElement.closest("header") }));
       ok("End, then focus moved to the header mid-glide (after it fell to the page): it stays there", fell && at !== "contact" && e.on === "contact" && e.header, JSON.stringify({ fell, movedAt: at, ...e })); await ctx.close(); }
+    for (const reduced of [false, true]) { // focus on the envelope, then a key that leaves Contact: focus goes to the new chapter's heading
+      const ctx = await br.newContext(desktop(1280, 800, reduced ? { reducedMotion: "reduce" } : {})), page = await ctx.newPage(); await open(page, base + "/#contact");
+      await page.focus("a.t-mail"); const was = await page.evaluate(() => document.activeElement.classList.contains("t-mail"));
+      await page.keyboard.press("ArrowUp"); await page.waitForTimeout(reduced ? 600 : 3500);
+      const f = await page.evaluate(() => ({ on: document.querySelector(".chapter.on").id, focus: document.activeElement.id || document.activeElement.tagName }));
+      ok(`focus on the envelope, then ArrowUp${reduced ? " (reduced motion)" : ""}: focus on AI's heading, not the page`, was && f.on === "ai" && f.focus === "t-ai", JSON.stringify(f)); await ctx.close();
+    }
+    { // a control at the chapter's edge shows its whole focus ring (2 px, 4 px out): the chapter, which clips, leaves room
+      const ctx = await br.newContext(desktop(1280, 800)), page = await ctx.newPage(); await open(page, base + "/");
+      const r = await page.evaluate(() => { const c = document.querySelector("#home").getBoundingClientRect(), b = document.querySelector("#home .button").getBoundingClientRect(); return { room: Math.round(b.left - c.left) }; });
+      ok("the focus ring of a control at the chapter's edge is not cut off", r.room >= 6, `${r.room} px between the chapter's edge and the button`); await ctx.close();
+    }
     { // tap Contact, then Copy as it arrives: focus stays on Copy
       const ctx = await br.newContext(phone(390, 664)); await ctx.grantPermissions(["clipboard-read", "clipboard-write"]); const page = await ctx.newPage();
       await open(page, base + "/");
       await page.locator("header nav a").first().tap(); await page.waitForTimeout(1900); await page.locator("#copy").tap(); await page.waitForTimeout(3500);
       const f = await page.evaluate(() => ({ on: document.querySelector(".chapter.on").id, focus: document.activeElement.id }));
       ok("tap Contact, then Copy as it arrives: focus stays on Copy", f.on === "contact" && f.focus === "copy", JSON.stringify(f)); await ctx.close(); }
+  });
+  await group("told", async () => { // a chapter reached without a link is said, politely; one reached by a link moves focus instead
+    const said = page => page.evaluate(() => document.getElementById("said").textContent);
+    const ctx = await br.newContext(desktop(1280, 800)), page = await ctx.newPage(); const got = {};
+    await open(page, base + "/"); await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press("ArrowDown"); await settled(page, "studio"); got.key = await said(page);
+    await page.locator("#origami").click(); await settled(page, "platformkit"); got.figure = await said(page);
+    await page.mouse.move(640, 400); await page.mouse.wheel(0, 150); await settled(page, "mobile"); got.wheel = await said(page);
+    await page.focus('.steps a[data-go="5"]'); await page.keyboard.press("Enter"); await settled(page, "ai"); got.link = [await said(page), await page.evaluate(() => document.activeElement.id)];
+    await open(page, base + "/#contact"); got.deep = await said(page);
+    await open(page, base + "/"); await page.waitForTimeout(1500); got.load = await said(page); await ctx.close();
+    const ctx2 = await br.newContext(desktop(1280, 800, { reducedMotion: "reduce" })), page2 = await ctx2.newPage(); await open(page2, base + "/");
+    await page2.evaluate(() => document.activeElement.blur()); await page2.keyboard.press("ArrowDown"); await page2.waitForTimeout(500); got.reduced = await said(page2); await ctx2.close();
+    ok("said: a key, the figure, the wheel and a deep link; not a link (focus moves), nor the first chapter on load",
+      got.key === "Chapter 2 of 7: Studio" && got.figure === "Chapter 3 of 7: PlatformKit" && got.wheel === "Chapter 4 of 7: Mobile" && got.link[0] === "" && got.link[1] === "t-ai"
+      && got.deep === "Chapter 7 of 7: Contact" && got.load === "" && got.reduced === "Chapter 2 of 7: Studio", JSON.stringify(got));
+  });
+  await group("keys", async () => { // enlarged text: up and down read the chapter before they turn the page, as the wheel does
+    for (const reduced of [false, true]) {
+      const ctx = await br.newContext(desktop(1280, 800, reduced ? { reducedMotion: "reduce" } : {})); await bigText(ctx, 200); const page = await ctx.newPage();
+      await open(page, base + "/#studio"); await page.focus("#t-studio");
+      const at = async () => [await shown(page), Math.round(await page.evaluate(() => document.querySelector("#studio").scrollTop))], r = {};
+      await page.keyboard.press("ArrowDown"); await page.waitForTimeout(700); r.down = await at();
+      await page.keyboard.press("ArrowUp"); await page.waitForTimeout(700); r.up = await at();
+      await page.keyboard.press("Space"); await page.waitForTimeout(700); r.space = await at();
+      await page.keyboard.press("PageDown"); await page.waitForTimeout(2500); r.pageDown = await at();
+      const good = r.down[0] === "studio" && r.down[1] > 0 && r.up[0] === "studio" && r.up[1] === 0 && r.space[0] === "studio" && r.space[1] > r.down[1] && r.pageDown[0] === "platformkit";
+      ok(`text at 200%${reduced ? ", reduced motion" : ""}: ↓ and ↑ scroll the text, Space reads on, at its end Page Down turns the page`, good, JSON.stringify(r)); await ctx.close();
+    }
+    { // Shift: Shift+Space goes back; Shift and an arrow is left to the browser (selecting)
+      const ctx = await br.newContext(desktop(1280, 800)), page = await ctx.newPage(); await open(page, base + "/#studio"); await page.focus("#t-studio");
+      await page.keyboard.press("Shift+ArrowDown"); await page.waitForTimeout(1500); const a = await shown(page);
+      await page.keyboard.press("Shift+Space"); await page.waitForTimeout(2500); const b = await shown(page);
+      ok("Shift+ArrowDown stays; Shift+Space goes back", a === "studio" && b === "home", `${a}, then ${b}`); await ctx.close();
+    }
+    { // pinch-zoomed in (the visual viewport scaled): the wheel and the keys pan the page, not the film
+      const ctx = await br.newContext(desktop(1280, 800)); await ctx.addInitScript(() => Object.defineProperty(VisualViewport.prototype, "scale", { get: () => 2 }));
+      const page = await ctx.newPage(); await open(page, base + "/#studio");
+      await page.mouse.move(640, 400); await page.mouse.wheel(0, 150); await page.waitForTimeout(1500); const a = await shown(page);
+      await page.keyboard.press("ArrowDown"); await page.waitForTimeout(1500); const b = await shown(page);
+      ok("zoomed in: the wheel and ArrowDown leave the chapter as it is", a === "studio" && b === "studio", `wheel → ${a}, ArrowDown → ${b}`); await ctx.close();
+    }
+  });
+  await group("wide", async () => { // large text on phones: no word runs past the chapter's edge (it would be cut off)
+    const res = [];
+    for (const [w, h, pct] of [[390, 664, 170], [390, 664, 200], [360, 640, 150], [360, 640, 200], [320, 568, 200]]) {
+      const ctx = await br.newContext(phone(w, h)); await bigText(ctx, pct); const page = await ctx.newPage(); const cut = [];
+      for (const id of ["home", "studio", "platformkit", "mobile", "infrastructure", "ai", "contact"]) {
+        await open(page, base + "/#" + id);
+        cut.push(...await page.evaluate(i => {
+          const c = document.getElementById(i), edge = c.getBoundingClientRect().right - parseFloat(getComputedStyle(c).paddingRight), out = [], r = document.createRange();
+          const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+          for (let t; (t = walk.nextNode());) {
+            if (t.parentElement.closest(".sr, svg")) continue;
+            for (const m of t.textContent.matchAll(/\S+/g)) { r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length); const b = r.getBoundingClientRect(); if (b.width && b.right > edge + 0.5) out.push(`${i}: "${m[0]}" ${Math.round(b.right - edge)} px`); }
+          }
+          return out;
+        }, id));
+      }
+      res.push(`${w}x${h} at ${pct}%: ${cut.length ? cut.join(", ") : "fits"}`); await ctx.close();
+    }
+    ok("text at 150-200% on phones 320-390 px wide: no word past the chapter's edge", res.every(r => r.endsWith("fits")), res.join("; "));
+  });
+  await group("forced", async () => { // forced colours (Windows high contrast): the current chapter is still marked
+    const ctx = await br.newContext(desktop(1280, 800, { forcedColors: "active" })), page = await ctx.newPage(); await open(page, base + "/#studio");
+    const r = await page.evaluate(() => { const bar = document.querySelector(".steps .underline"), cur = document.querySelector('.steps a[aria-current="step"]');
+      return { bar: getComputedStyle(bar).backgroundColor, page: getComputedStyle(document.body).backgroundColor, line: getComputedStyle(cur).textDecorationLine }; });
+    ok("forced colours: the playhead under the current chapter shows, and its name is underlined", r.bar !== r.page && r.line === "underline", JSON.stringify(r)); await ctx.close();
   });
   await group("copy", async () => { // the thanks never wraps the line (that grew the chapter and moved the figure)
     const res = [];
@@ -107,6 +217,12 @@ suite("page", async ({ br, base, ok, group }) => {
       fails.push(`${w}: "${r.label}"${first ? "" : " (the first copy showed no blue)"}${r.h === h0 ? "" : ` grew ${h0}→${r.h}px`}${r.done ? " blue" : ""}${r.selected ? "" : " not selected"}${bad ? " BAD" : ""}`); await ctx.close();
     }
     ok("a copy that fails after one that worked: no blue, the line unchanged, the address selected, \"Selected\" where it fits", !fails.some(f => f.includes("BAD")), fails.join("; "));
+    { // what a screen reader was told goes when the button goes back to "Copy"
+      const ctx = await br.newContext(phone(390, 664)); await ctx.grantPermissions(["clipboard-read", "clipboard-write"]); const page = await ctx.newPage(); await open(page, base + "/#contact");
+      await page.locator("#copy").tap(); await page.waitForTimeout(300); const a = await page.evaluate(() => document.getElementById("copy-status").textContent);
+      await page.waitForTimeout(3000); const b = await page.evaluate(() => [document.getElementById("copy").textContent, document.getElementById("copy-status").textContent]);
+      ok("the copy status clears when the button says Copy again", a !== "" && b[0] === "Copy" && b[1] === "", `"${a}", then "${b[0]}" / "${b[1]}"`); await ctx.close();
+    }
   });
   await group("scroll", async () => {
     const big = async (dev = phone(360, 640)) => { const ctx = await br.newContext(dev); await bigText(ctx); return [ctx, await ctx.newPage()]; };

@@ -80,9 +80,9 @@ header nav a { text-decoration: none; color: var(--muted); font-size: 1rem; tran
 
 /* the chapters: with JavaScript, one at a time in the same place; the next one's lines rise in, one after another */
 .chapters { display: grid; min-width: 0; min-height: 0; }
-.chapter { display: grid; gap: 22px; align-content: center; min-width: 0; padding-block: 24px; }
+.chapter { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-content: center; min-width: 0; padding-block: 24px; }
 .js .chapters { align-self: stretch; }
-.js .chapter { grid-area: 1 / 1; min-height: 0; overflow: auto; scrollbar-width: none; }
+.js .chapter { grid-area: 1 / 1; min-height: 0; overflow: auto; scrollbar-width: none; padding-inline: 8px; margin-inline: -8px; }   /* room for a focus ring at the edge: the chapter clips */
 .js .chapter > * { opacity: 0; transform: translateY(14px); transition: opacity .45s ease, transform .6s var(--ease); }
 .js .chapter.on > * { opacity: 1; transform: none; transition-delay: calc(var(--k, 0) * 70ms + 120ms); }
 .js .chapter:not(.on) { visibility: hidden; transition: visibility 0s .5s; }
@@ -97,7 +97,8 @@ h1 span, h2 span { color: var(--muted); }
 .glyph { width: 18px; height: 18px; flex: none; overflow: visible; }
 .glyph polygon { fill: var(--tone); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-top: 10px; }
-.actions > * { flex: none; }
+.actions > * { flex: 0 1 auto; min-width: 0; }   /* an item wider than the line (large text) wraps, rather than run off the edge */
+#mail { overflow-wrap: anywhere; }
 
 /* the invitation: an arrow arrives on hover, as if the button leans toward the visitor */
 .button { display: inline-flex; align-items: center; gap: 0; padding: 14px 24px; border-radius: 999px; background: var(--ink); color: var(--paper);
@@ -126,7 +127,7 @@ h1 span, h2 span { color: var(--muted); }
 #origami.mail .t-mail { display: inline; }
 .t-mail rect { fill: transparent; }
 .t-mail:focus { outline: none; }
-.t-mail:focus-visible rect { stroke: var(--blue); stroke-width: 1.2; }
+.t-mail:focus-visible rect { stroke: var(--blue); stroke-width: 2px; vector-effect: non-scaling-stroke; }   /* 2 px at every size of the figure */
 #origami.mail { cursor: default; }
 #origami.mail .t-mail { cursor: pointer; }
 html.js, html.js body { overscroll-behavior: none; }   /* dragging back down must not reload the page */
@@ -177,6 +178,12 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }   /* a headi
 .hint .narrow { display: none; }
 @media (max-width: 640px) { .hint .wide { display: none; } .hint .narrow { display: inline; } }
 html:not(.js) .steps { display: none; }
+html:not(.js) .copy { display: none; }   /* copying needs the script; the address is there to select */
+/* Forced colours (Windows high contrast) paint backgrounds over: the current chapter keeps its mark */
+@media (forced-colors: active) {
+  .underline, .steps a::after { forced-color-adjust: none; background: CanvasText; }
+  .steps a[aria-current="step"] { text-decoration: underline; text-underline-offset: 6px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .js .chapter > *, .js .chapter.on > * { transition: none; transform: none; }
@@ -377,7 +384,7 @@ header a, .copy { position: relative; }
         <div class="actions">
           <a class="button invite" href="mailto:joao.rufino@septagon.dev?subject=Hello%20Septagon">Write to us
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-          <span><a class="link" id="mail" href="mailto:joao.rufino@septagon.dev?subject=Hello%20Septagon">joao.rufino@septagon.dev</a></span>
+          <span><a class="link" id="mail" href="mailto:joao.rufino@septagon.dev?subject=Hello%20Septagon">joao.rufino<wbr>@septagon.dev</a></span>
           <button type="button" class="copy" id="copy" data-mail="joao.rufino@septagon.dev" aria-label="Copy the email address">Copy</button>
           <span class="sr" id="copy-status" aria-live="polite"></span>
         </div>
@@ -393,6 +400,7 @@ header a, .copy { position: relative; }
     <a href="#infrastructure" data-go="4"><span>05</span>Infrastructure</a>
     <a href="#ai" data-go="5"><span>06</span>AI</a>
     <a href="#contact" data-go="6"><span>07</span>Contact</a>
+    <span class="sr" id="said" aria-live="polite"></span>
     <span class="hint" id="hint" aria-hidden="true"><span class="wide">Scroll, or click the shape</span><span class="narrow">Swipe up to continue</span></span>
     <span class="legal"><span>© 2026 Septagon</span><a href="https://github.com/septagon-oss" target="_blank" rel="noopener">GitHub<span class="sr"> (opens in a new tab)</span></a></span>
   </nav>
@@ -432,7 +440,7 @@ header a, .copy { position: relative; }
     catch { const r = document.createRange(); r.selectNodeContents(document.getElementById("mail")); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
       say("Selected", "Copy"); copy.classList.remove("done"); status.textContent = "Email address selected; copy it with your keyboard."; }
     clearTimeout(copyTimer);
-    copyTimer = setTimeout(() => { copy.textContent = "Copy"; copy.classList.remove("done"); }, 2600);
+    copyTimer = setTimeout(() => { copy.textContent = "Copy"; copy.classList.remove("done"); status.textContent = ""; }, 2600);
   });
 
   const chapters = [...document.querySelectorAll(".chapter")], steps = [...document.querySelectorAll(".steps [data-go]")];
@@ -470,8 +478,8 @@ header a, .copy { position: relative; }
     window.septagonReady = true;
     still.style.display = "block";
     let at = Math.max(0, chapters.findIndex(c => "#" + c.id === startHash));
-    setChapter(at);
-    document.addEventListener("click", e => { const a = e.target.closest("[data-go]"); if (a) { e.preventDefault(); const was = chapters[at]; setChapter(at = +a.dataset.go); if (was !== chapters[at]) was.scrollTop = 0; } });
+    setChapter(at); hint.classList.add("gone");                       // nothing to scroll or swipe: only the links work
+    document.addEventListener("click", e => { const a = e.target.closest("[data-go]"); if (a) { e.preventDefault(); const was = chapters[at]; setChapter(at = +a.dataset.go); if (was !== chapters[at]) was.scrollTop = 0; chapters[at].querySelector("[tabindex='-1']").focus({ preventScroll: true }); } });
   };
   if (!gsap || !window.MorphSVGPlugin) return plain();
   try { film(); } catch (err) {
@@ -620,9 +628,12 @@ header a, .copy { position: relative; }
       });
       n.replaceWith(frag);
     });
-    h.setAttribute("aria-label", h.textContent.replace(/\s+/g, " ").trim());
+    // a screen reader reads a still copy of the text: the words on screen move one by one, and the AI heading's last
+    // word turns (an aria-label on a heading is not read by every reader)
+    const name = h.textContent.replace(/\s+/g, " ").trim();
     walk(h);
     h.querySelectorAll(".w").forEach(w => w.setAttribute("aria-hidden", "true"));
+    const read = document.createElement("span"); read.className = "sr"; read.textContent = name; h.append(read);
   }));
   // Each chapter's text arrives in the manner of its subject, as a pure function of where the film is, so it plays
   // forwards and backwards with the visitor.
@@ -725,6 +736,8 @@ header a, .copy { position: relative; }
     }
     const here = clamp(Math.round(p), 0, LAST);
     if (here !== shown) { shown = here; setChapter(here); svg.setAttribute("aria-label", "The Septagon mark, folded into " + STOP[here].label); }
+    // the envelope folds away under focus: focus goes to the heading of the chapter the film rests on, not to the page
+    if (!atMail && document.activeElement === mailLink) { refocus = true; mailLink.blur(); }
     svg.classList.toggle("mail", atMail);
   }
   const state = { p: 0 }, intro = { v: 0 };
@@ -746,6 +759,13 @@ header a, .copy { position: relative; }
     chapters.forEach((c, k) => { if (k !== shown && c.scrollTop) c.scrollTop = 0; }); settleFocus();
     if (holdArmed) { holdArmed = false; if (shown === LAST) holdMail = performance.now() + 3000; }   // the envelope's hold starts on arrival
   };
+  // A chapter reached without a link (keys with focus on the page, the wheel, a swipe, the figure, a deep link) moves no
+  // focus, so a screen reader is told where the film came to rest. Focus in the chapter already says it.
+  const said = document.getElementById("said"); let told = 0;
+  const tell = () => {
+    if (shown === told) return; told = shown;
+    said.textContent = chapters[shown].contains(document.activeElement) ? "" : `Chapter ${shown + 1} of ${LAST + 1}: ${steps[shown].lastChild.textContent.trim()}`;
+  };
   let arrive = null;                                                  // what to do on arrival (a link's focus), kept for a resumed glide
   let holdArmed = false, holdMail = -1e9;                              // the envelope's hold (see the figure's clicks below)
   function to(p, duration = travel(state.p, p), done) {
@@ -753,9 +773,9 @@ header a, .copy { position: relative; }
     p = clamp(p, 0, LAST);
     if (glide) { glide.kill(); glide = null; }
     peeking = false; target = base = p; clearTimeout(settle); arrive = done || null;
-    if (reduce) { state.p = Math.round(p); show(); atRest(); if (done) done(); return; }
+    if (reduce) { state.p = Math.round(p); show(); atRest(); if (done) done(); tell(); return; }
     if (Math.round(p) === shown) settleFocus();                       // no chapter change ahead: focus settles now
-    glide = gsap.to(state, { p, duration, ease: "sine.inOut", onUpdate: show, onComplete: () => { arrive = null; atRest(); if (done) done(); } });
+    glide = gsap.to(state, { p, duration, ease: "sine.inOut", onUpdate: show, onComplete: () => { arrive = null; atRest(); if (done) done(); tell(); } });
   }
   // A tween reports isActive() only from its first frame; a glide just created (a tap resuming, then the click that
   // follows it) must already count as moving.
@@ -795,7 +815,7 @@ header a, .copy { position: relative; }
   const landing = (min = 0.12) => { const d = target - base; return Math.abs(d) <= min ? Math.round(base) : lastDir > 0 ? Math.ceil(target - 1e-6) : lastDir < 0 ? Math.floor(target + 1e-6) : Math.round(target); };
   const settleSoon = () => { clearTimeout(settle); settle = setTimeout(() => to(landing(), 0.7), 160); };
   addEventListener("wheel", e => {
-    if (e.ctrlKey) return;                                              // pinch-zoom stays the browser's
+    if (e.ctrlKey || zoomed()) return;                                  // pinch-zoom, and panning while zoomed in, stay the browser's
     const c = chapters[shown], delta = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1), dir = Math.sign(delta);
     if (c.contains(e.target) && textScrolls(c, dir)) return;            // the text under the pointer scrolls first
     e.preventDefault(); begin();
@@ -904,13 +924,23 @@ header a, .copy { position: relative; }
 
   // keys, the chapter links, and clicks on the figure glide through the same film, stepping from where it is heading
   addEventListener("keydown", e => {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;          // a held key steps once
-    if (/^(INPUT|TEXTAREA|BUTTON|A)$/.test(document.activeElement.tagName) && (e.key === " " || e.key === "Enter")) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || zoomed()) return;          // zoomed in, the keys pan the page
+    const key = e.key, back = e.shiftKey && key === " ";               // Shift+Space goes back, as in every browser
+    if (e.shiftKey && !back) return;                                    // Shift and an arrow extends a selection
+    if (/^(INPUT|TEXTAREA|BUTTON|A)$/.test(document.activeElement.tagName) && (key === " " || key === "Enter")) return;
+    const dir = back || ["ArrowUp", "ArrowLeft", "PageUp"].includes(key) ? -1 : ["ArrowDown", "ArrowRight", "PageDown", " "].includes(key) ? 1 : 0;
+    // up and down read a chapter taller than its place first, as the wheel does (an arrow a line, a page key or Space a
+    // screen); across always turns the page
+    const c = chapters[shown];
+    if (dir && !/^Arrow(Left|Right)$/.test(key) && !busy() && textScrolls(c, dir)) {
+      e.preventDefault(); c.scrollBy({ top: dir * (key.startsWith("Arrow") ? 40 : Math.max(40, c.clientHeight - 48)), behavior: reduce ? "auto" : "smooth" });
+      return;
+    }
+    if (e.repeat) return;                                               // a held key steps once
     const here = busy() ? Math.round(target) : Math.round(state.p);
-    if (["ArrowDown", "ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); goChapter(here + 1); }
-    else if (["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); goChapter(here - 1); }
-    else if (e.key === "Home") { e.preventDefault(); goChapter(0); }
-    else if (e.key === "End") { e.preventDefault(); goChapter(LAST); }
+    if (dir) { e.preventDefault(); goChapter(here + dir); }
+    else if (key === "Home") { e.preventDefault(); goChapter(0); }
+    else if (key === "End") { e.preventDefault(); goChapter(LAST); }
   });
   document.addEventListener("click", e => {
     const a = e.target.closest("[data-go]");
