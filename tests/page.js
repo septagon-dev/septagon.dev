@@ -130,6 +130,13 @@ suite("page", async ({ br, base, ok, group }) => {
       const f = await page.evaluate(() => ({ on: document.querySelector(".chapter.on").id, focus: document.activeElement === document.body ? "page" : document.activeElement.getAttribute("class") || document.activeElement.id }));
       ok("focus on the envelope, a peek at AI and back: focus back on the envelope", f.on === "contact" && f.focus === "t-mail", JSON.stringify({ during: mid, ...f })); await ctx.close();
     }
+    { // focus on the envelope, then a small wheel nudge over the figure that settles back: focus comes back to the envelope
+      const ctx = await br.newContext(desktop(1280, 800)), page = await ctx.newPage(); await open(page, base + "/#contact");
+      await page.focus("a.t-mail"); await page.evaluate(() => { window.__left = false; document.querySelector("a.t-mail").addEventListener("focusout", () => { window.__left = true; }); });
+      const b = await page.locator("#origami").boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.wheel(0, -29); await page.waitForTimeout(2000);
+      const f = await page.evaluate(() => ({ folded: window.__left, on: document.querySelector(".chapter.on").id, focus: document.activeElement === document.body ? "page" : document.activeElement.getAttribute("class") || document.activeElement.id }));
+      ok("focus on the envelope, a wheel nudge that settles back: focus back on the envelope", f.folded && f.on === "contact" && f.focus === "t-mail", JSON.stringify(f)); await ctx.close();
+    }
     { // a control at the chapter's edge shows its whole focus ring (2 px, 4 px out): the chapter, which clips, leaves room
       const ctx = await br.newContext(desktop(1280, 800)), page = await ctx.newPage(); await open(page, base + "/");
       const r = await page.evaluate(() => { const c = document.querySelector("#home").getBoundingClientRect(), b = document.querySelector("#home .button").getBoundingClientRect(); return { room: Math.round(b.left - c.left) }; });
@@ -177,20 +184,30 @@ suite("page", async ({ br, base, ok, group }) => {
       await page.keyboard.press("Shift+PageDown"); await page.waitForTimeout(2500); const c = await shown(page);
       ok("Shift+ArrowDown stays; Shift+Space goes back; Shift+PageDown goes on", a === "studio" && b === "home" && c === "studio", `${a}, then ${b}, then ${c}`); await ctx.close();
     }
-    { // the last chapter, text at 200%: End takes the text to its end; ↓ there moves nothing, and ↑ at once scrolls back up
-      // (a key that moves nothing starts no glide, so the next key is not taken as mid-glide); Home on the first chapter
-      // takes its text back to the top
+    { // the first and last chapters, text at 200%
       const ctx = await br.newContext(desktop(1280, 800)); await bigText(ctx, 200); const page = await ctx.newPage();
       const top = id => page.evaluate(i => Math.round(document.getElementById(i).scrollTop), id);
       const rest = async id => { let a = -1; for (let b = await top(id); b !== a; b = await top(id)) { a = b; await page.waitForTimeout(200); } return a; };
+      // End on the last chapter takes its text to the end
+      await open(page, base + "/#contact"); await page.focus("#t-contact"); await page.keyboard.press("End"); const end = [await shown(page), await rest("contact")];
+      ok("text at 200%: End on the last chapter reads to its end", end[0] === "contact" && end[1] > 0, JSON.stringify(end));
+      // at the end of the last chapter's text, ↓ moves nothing and starts no glide, so ↑ at once scrolls back up
       await open(page, base + "/#contact"); await page.focus("#t-contact");
-      await page.keyboard.press("End"); const end = await rest("contact");
+      const bottom = await page.evaluate(() => { const c = document.getElementById("contact"); c.scrollTop = c.scrollHeight; return Math.round(c.scrollTop); });
       await page.keyboard.press("ArrowDown"); await page.waitForTimeout(60); await page.keyboard.press("ArrowUp"); await page.waitForTimeout(1500);
       const after = [await shown(page), await rest("contact")];
+      ok("text at 200%, at the end of the last chapter: ↓ then ↑ at once scrolls back up", bottom > 0 && after[0] === "contact" && after[1] < bottom, JSON.stringify({ bottom, after }));
+      // Home on the first chapter takes its text back to the top
       await open(page, base + "/"); await page.focus("#t-home"); await page.keyboard.press("PageDown"); const down = await rest("home");
       await page.keyboard.press("Home"); await page.waitForTimeout(300); const home = [await shown(page), await rest("home")];
-      ok("text at 200%: End reads to the end of the last chapter, ↓ then ↑ at once scrolls back; Home on the first goes to its top",
-        end > 0 && after[0] === "contact" && after[1] < end && down > 0 && home[0] === "home" && home[1] === 0, JSON.stringify({ end, after, down, home })); await ctx.close();
+      ok("text at 200%: Home on the first chapter goes to its top", down > 0 && home[0] === "home" && home[1] === 0, JSON.stringify({ down, home })); await ctx.close();
+    }
+    { // a deep link, and a key that moves nothing before its glide starts (Home on the first chapter): the film stays
+      const ctx = await br.newContext(desktop(1280, 800)), page = await ctx.newPage();
+      await page.goto(base + "/#contact", { waitUntil: "load" }); await page.waitForTimeout(300);
+      const before = await page.evaluate(() => performance.now()); await page.keyboard.press("Home"); await page.waitForTimeout(3500);
+      const on = await shown(page);
+      ok("a deep link, then Home before its glide: the film stays on the first chapter", before < 1050 && on === "home", `key at ${Math.round(before)} ms, then on ${on}`); await ctx.close();
     }
     { // a held key: ↓ on a chapter that fits turns the page once; its repeats leave the next chapter's text where it starts
       const ctx = await br.newContext(desktop(1280, 800)); await bigText(ctx, 200); const page = await ctx.newPage(); const cdp = await ctx.newCDPSession(page);

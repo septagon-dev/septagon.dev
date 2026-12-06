@@ -778,7 +778,7 @@ header a, .copy { position: relative; }
     if (glide) { glide.kill(); glide = null; }
     peeking = false; target = base = p; clearTimeout(settle); arrive = done || null;
     if (reduce) { state.p = Math.round(p); show(); atRest(); if (done) done(); tell(); return; }
-    if (Math.round(p) === shown) settleFocus();                       // no chapter change ahead: focus settles now
+    if (Math.round(p) === shown && !folded) settleFocus();            // no chapter change ahead: focus settles now (the envelope's comes back with the film)
     glide = gsap.to(state, { p, duration, ease: "sine.inOut", onUpdate: show, onComplete: () => { arrive = null; atRest(); if (done) done(); tell(); } });
   }
   // A tween reports isActive() only from its first frame; a glide just created (a tap resuming, then the click that
@@ -929,6 +929,7 @@ header a, .copy { position: relative; }
   // keys, the chapter links, and clicks on the figure glide through the same film, stepping from where it is heading
   let stepKey = null;                                                 // the key that last turned the page, until it is let go
   addEventListener("keyup", e => { if (e.code === stepKey) stepKey = null; });
+  addEventListener("blur", () => { stepKey = null; });                // let go in another window
   addEventListener("keydown", e => {
     if (e.altKey || e.ctrlKey || e.metaKey || zoomed()) return;          // zoomed in, the keys pan the page
     const key = e.key, back = e.shiftKey && key === " ";               // Shift+Space goes back, as in every browser
@@ -937,11 +938,12 @@ header a, .copy { position: relative; }
     const dir = back || ["ArrowUp", "ArrowLeft", "PageUp"].includes(key) ? -1 : ["ArrowDown", "ArrowRight", "PageDown", " "].includes(key) ? 1 : 0;
     if (!dir && key !== "Home" && key !== "End") return;
     if (e.repeat && e.code === stepKey) return e.preventDefault();      // a held key turns the page once, then holds still
-    // the film at rest on the chapter shown, or coming back to it (a peek, a nudge settling back): its text is there to read
-    const still = !busy() || (Math.round(target) === shown && Math.abs(state.p - shown) < 0.1), c = chapters[shown];
+    // the film at rest on the chapter shown, or within a tenth of it and staying (a peek or a nudge settling back, the
+    // last moments of a glide arriving): its text is there to read
+    const resting = !busy() || (target === shown && Math.abs(state.p - shown) < 0.1), c = chapters[shown];
     // up and down read a chapter taller than its place first, as the wheel does (an arrow a line, a page key or Space a
     // screen); across always turns the page
-    if (dir && !/^Arrow(Left|Right)$/.test(key) && still && textScrolls(c, dir)) {
+    if (dir && !/^Arrow(Left|Right)$/.test(key) && resting && textScrolls(c, dir)) {
       e.preventDefault(); c.scrollBy({ top: dir * (key.startsWith("Arrow") ? 40 : Math.max(40, c.clientHeight - 48)), behavior: reduce ? "auto" : "smooth" });
       return;
     }
@@ -949,7 +951,7 @@ header a, .copy { position: relative; }
     e.preventDefault();
     const here = busy() ? Math.round(target) : Math.round(state.p), next = dir ? clamp(here + dir, 0, LAST) : key === "Home" ? 0 : LAST;
     // already on the first or last chapter: Home and End take its text to its top or its end; nothing glides
-    if (next === shown && still) { if (!dir) c.scrollTo({ top: next ? c.scrollHeight : 0, behavior: reduce ? "auto" : "smooth" }); return; }
+    if (next === shown && resting) { moved = true; if (!dir) c.scrollTo({ top: next ? c.scrollHeight : 0, behavior: reduce ? "auto" : "smooth" }); return; }
     stepKey = e.code; goChapter(next);
   });
   document.addEventListener("click", e => {
