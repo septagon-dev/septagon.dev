@@ -785,7 +785,7 @@ header a, .copy { position: relative; }
   // follows it) must already count as moving.
   const busy = () => !!glide && !peeking && glide.progress() < 1;
   destination = () => (busy() ? Math.round(target) : null);
-  const begin = () => { if (!moved) { moved = true; hint.classList.add("gone"); } if (breath.v > 0) gsap.to(breath, { v: 0, duration: 0.2, overwrite: true, onUpdate: redraw }); quiet(); };
+  const begin = () => { moved = true; hint.classList.add("gone"); if (breath.v > 0) gsap.to(breath, { v: 0, duration: 0.2, overwrite: true, onUpdate: redraw }); quiet(); };
   const goChapter = (c, focus) => {
     begin(); c = clamp(c, 0, LAST);
     const from = document.activeElement;                              // the link, or the page after a tap
@@ -944,7 +944,7 @@ header a, .copy { position: relative; }
     // up and down read a chapter taller than its place first, as the wheel does (an arrow a line, a page key or Space a
     // screen); across always turns the page
     if (dir && !/^Arrow(Left|Right)$/.test(key) && resting && textScrolls(c, dir)) {
-      e.preventDefault(); c.scrollBy({ top: dir * (key.startsWith("Arrow") ? 40 : Math.max(40, c.clientHeight - 48)), behavior: reduce ? "auto" : "smooth" });
+      e.preventDefault(); moved = true; c.scrollBy({ top: dir * (key.startsWith("Arrow") ? 40 : Math.max(40, c.clientHeight - 48)), behavior: reduce ? "auto" : "smooth" });
       return;
     }
     if (e.repeat) return;                                               // a held key steps once

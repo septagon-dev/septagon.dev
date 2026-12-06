@@ -209,6 +209,13 @@ suite("page", async ({ br, base, ok, group }) => {
       const on = await shown(page);
       ok("a deep link, then Home before its glide: the film stays on the first chapter", before < 1050 && on === "home", `key at ${Math.round(before)} ms, then on ${on}`); await ctx.close();
     }
+    { // the same with text at 200%: ↓ before the glide reads the first chapter's text, and the film stays there
+      const ctx = await br.newContext(desktop(1280, 800)); await bigText(ctx, 200); const page = await ctx.newPage();
+      await page.goto(base + "/#contact", { waitUntil: "load" }); await page.waitForTimeout(300);
+      const before = await page.evaluate(() => performance.now()); await page.keyboard.press("ArrowDown"); await page.waitForTimeout(3500);
+      const r = await page.evaluate(() => [document.querySelector(".chapter.on").id, Math.round(document.getElementById("home").scrollTop)]);
+      ok("a deep link, text at 200%, then ↓ before its glide: the first chapter's text scrolls and the film stays", before < 1050 && r[0] === "home" && r[1] > 0, `key at ${Math.round(before)} ms, then on ${r[0]}, text at ${r[1]} px`); await ctx.close();
+    }
     { // a held key: ↓ on a chapter that fits turns the page once; its repeats leave the next chapter's text where it starts
       const ctx = await br.newContext(desktop(1280, 800)); await bigText(ctx, 200); const page = await ctx.newPage(); const cdp = await ctx.newCDPSession(page);
       await open(page, base + "/#mobile");
@@ -350,6 +357,12 @@ suite("page", async ({ br, base, ok, group }) => {
     await touch("touchStart", [[370, 560]]); for (let d = 10; d <= 120; d += 10) await touch("touchMove", [[370, 560 - d]]); await touch("touchEnd", []); await page2.waitForTimeout(1200);
     const b = await page2.evaluate(() => ({ on: document.querySelector(".chapter.on").id, gone: document.getElementById("hint").classList.contains("gone") }));
     ok("the hint goes after a deep link and after a reduced-motion swipe", a && b.gone && b.on === "studio", `deep link: ${a}; reduced motion: ${JSON.stringify(b)}`); await ctx2.close();
+    // a key that moves nothing (Home on the first chapter) leaves the hint; a wheel nudge after it, which settles back, takes it away
+    const ctx3 = await br.newContext(desktop(1280, 800)), page3 = await ctx3.newPage(); await open(page3, base + "/");
+    await page3.keyboard.press("Home"); await page3.waitForTimeout(300); const c = await page3.evaluate(() => document.getElementById("hint").classList.contains("gone"));
+    const fig = await page3.locator("#origami").boundingBox(); await page3.mouse.move(fig.x + fig.width / 2, fig.y + fig.height / 2); await page3.mouse.wheel(0, 29); await page3.waitForTimeout(1500);
+    const d = await page3.evaluate(() => ({ on: document.querySelector(".chapter.on").id, gone: document.getElementById("hint").classList.contains("gone") }));
+    ok("Home on the first chapter leaves the hint; a wheel nudge after it takes it away", !c && d.on === "home" && d.gone, JSON.stringify({ afterHome: c ? "gone" : "shown", ...d })); await ctx3.close();
   });
   await group("loading", async () => { // on a slow phone (CPU 4x, slow 4G) nothing jumps while the page loads
     const ctx = await br.newContext(phone(390, 664)), page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
