@@ -380,22 +380,36 @@ suite("page", async ({ br, base, ok, group }) => {
         siteName: document.querySelector('meta[property="og:site_name"]')?.content, canonical: document.querySelector('link[rel="canonical"]').href,
         mail: document.getElementById("mail").href.replace(/^mailto:|\?.*$/g, "") };
     });
-    const o = d.org || {};
-    ok("the studio's data: Septagon at its address, with its email, founder and CV, place (COMUM Cowork, Aveiro) and profiles", o.name === "Septagon" && o.url === d.canonical && o.email === d.mail
-      && o.founder?.name === "João Rufino" && o.founder?.url === "https://joao.septagon.dev" && o.address?.addressLocality === "Aveiro" && o.address?.addressCountry === "PT"
-      && o.location?.name === "COMUM Cowork" && o.location?.url === "https://comumcowork.com/" && o.location?.address?.addressLocality === "Aveiro"
-      && ["https://github.com/septagon-oss", "https://www.linkedin.com/company/septagondev"].every(u => (o.sameAs || []).includes(u)), JSON.stringify(o).slice(0, 240));
-    // the logo is served here, a PNG at least 112 px square (Google's minimum for a logo)
-    const logo = o.logo ? await fetch(base + new URL(o.logo).pathname) : null, buf = logo?.ok ? Buffer.from(await logo.arrayBuffer()) : null;
-    const size = buf && buf.toString("ascii", 1, 4) === "PNG" ? [buf.readUInt32BE(16), buf.readUInt32BE(20)] : null;
-    ok("the studio's logo: served, a PNG of at least 112 px", !!size && size[0] >= 112 && size[1] >= 112, JSON.stringify({ logo: o.logo || null, size }));
-    ok("the site's name: Septagon, in its data and its link preview", d.site?.name === "Septagon" && d.siteName === "Septagon" && d.site?.url === d.canonical,
-      JSON.stringify({ site: d.site?.name, url: d.site?.url, siteName: d.siteName }));
-    // robots.txt lets every crawler in and names the sitemap; the sitemap lists the canonical address alone
-    const robots = await fetch(base + "/robots.txt"), rt = robots.ok ? await robots.text() : "";
-    ok("robots.txt: every crawler welcome, the sitemap named", robots.ok && /^Sitemap: https:\/\/septagon\.dev\/sitemap\.xml$/m.test(rt) && !/^Disallow:\s*\/\s*$/m.test(rt), `status ${robots.status}`);
-    const map = await fetch(base + "/sitemap.xml"), mt = map.ok ? await map.text() : "", locs = [...mt.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
-    ok("sitemap.xml: the canonical address", map.ok && locs.length === 1 && locs[0] === d.canonical, JSON.stringify({ status: map.status, locs }));
+    // each part by name, so a failure says which
+    const o = d.org || {}, want = {
+      name: o.name === "Septagon", url: o.url === d.canonical, email: o.email === d.mail,
+      founder: o.founder?.name === "João Rufino" && o.founder?.url === "https://joao.septagon.dev",
+      address: o.address?.addressLocality === "Aveiro" && o.address?.addressCountry === "PT",
+      location: o.location?.name === "COMUM Cowork" && o.location?.url === "https://comumcowork.com/" && o.location?.address?.addressLocality === "Aveiro",
+      sameAs: ["https://github.com/septagon-oss", "https://www.linkedin.com/company/septagondev"].every(u => (o.sameAs || []).includes(u)) };
+    const wrong = d.org ? Object.keys(want).filter(k => !want[k]) : ["no Organization"];
+    ok("the studio's data: Septagon at its address, with its email, founder and CV, place (COMUM Cowork, Aveiro) and profiles", !wrong.length, wrong.length ? `wrong: ${wrong.join(", ")}` : "");
+    // fetched as the browser would (its user agent and proxy), so --url against the live site sees what a visitor gets
+    const get = async p => { const r = await ctx.request.get(base + p, { timeout: 15000 }); return { status: r.status(), ok: r.ok(), body: r.ok() ? await r.body() : Buffer.alloc(0) }; };
+    // the logo: an absolute URL on this site (a URL or an ImageObject), served here, a PNG at least 112 px square (Google's
+    // minimum for a logo)
+    const src = typeof o.logo === "string" ? o.logo : o.logo?.url; let at = null; try { at = new URL(src); } catch {}
+    const logo = at && at.origin === new URL(d.canonical).origin ? await get(at.pathname) : null, buf = logo?.body;
+    const size = buf && buf.length > 24 && buf.toString("ascii", 1, 4) === "PNG" ? [buf.readUInt32BE(16), buf.readUInt32BE(20)] : null;
+    ok("the studio's logo: served, a PNG of at least 112 px", !!size && size[0] >= 112 && size[1] >= 112, JSON.stringify({ logo: src || null, size }));
+    ok("the site's name: Septagon, in its data and its link preview, the domain as its fallback", d.site?.name === "Septagon" && d.siteName === "Septagon" && d.site?.url === d.canonical
+      && [].concat(d.site?.alternateName || []).includes("septagon.dev"), JSON.stringify({ site: d.site?.name, alternate: d.site?.alternateName, url: d.site?.url, siteName: d.siteName }));
+    // robots.txt, rule by rule (each within its line): every crawler, only tests/ left out, no content signal saying no
+    // (as a CDN might add), the sitemap named
+    const robots = await get("/robots.txt"), rt = robots.body.toString("utf8");
+    const rules = [...rt.matchAll(/^[ \t\uFEFF]*(user-agent|allow|disallow)[ \t]*:[ \t]*(\S*)/gim)].map(m => `${m[1].toLowerCase()}: ${m[2]}`);
+    ok("robots.txt: every crawler welcome (only tests/ left out), the sitemap named", robots.ok && JSON.stringify(rules) === JSON.stringify(["user-agent: *", "disallow: /tests/"])
+      && /^[ \t\uFEFF]*sitemap[ \t]*:[ \t]*https:\/\/septagon\.dev\/sitemap\.xml[ \t]*\r?$/im.test(rt) && !/^[ \t]*content-signal[ \t]*:.*=[ \t]*no\b/im.test(rt),
+      JSON.stringify({ status: robots.status, rules, start: rt.slice(0, 200) }));
+    // the sitemap parses as XML in the sitemaps namespace and lists the canonical address alone
+    const map = await get("/sitemap.xml"), sm = await page.evaluate(x => { const doc = new DOMParser().parseFromString(x, "application/xml");
+      return { error: !!doc.querySelector("parsererror"), root: doc.documentElement.localName, locs: [...doc.getElementsByTagNameNS("http://www.sitemaps.org/schemas/sitemap/0.9", "loc")].map(l => l.textContent.trim()) }; }, map.body.toString("utf8"));
+    ok("sitemap.xml: valid, the canonical address", map.ok && !sm.error && sm.root === "urlset" && sm.locs.length === 1 && sm.locs[0] === d.canonical, JSON.stringify({ status: map.status, ...sm }));
     await ctx.close();
   });
 });

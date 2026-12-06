@@ -25,7 +25,7 @@ The Septagon studio's site, served by GitHub Pages at [septagon.dev](https://sep
   - Every chapter's text is in the HTML, so crawlers that run no script read all of it.
   - A JSON-LD block in the head says which Septagon this is, since the name is shared. It gives the address, email,
     logo, profiles, the founder with their CV (joao.septagon.dev), and where the studio works (COMUM Cowork, Aveiro).
-    The page doesn't show it.
+    Most of it isn't shown on the page. The site's name is Septagon, with septagon.dev as the fallback.
   - `robots.txt` lets every crawler in, AI ones included, and names `sitemap.xml`.
   - Google says its AI answers need nothing more
     ([its guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide)), so there is no
