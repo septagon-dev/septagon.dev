@@ -160,6 +160,7 @@ html.js, html.js body { overscroll-behavior: none; }   /* dragging back down mus
 .film .steps a::after { display: none; }
 .underline { position: absolute; left: 0; top: 0; width: 1px; height: 1px; background: var(--ink); transform-origin: 0 0; pointer-events: none; }
 h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }   /* a heading takes focus for screen readers; it is not a control */
+h1 > .sr, h2 > .sr { -webkit-user-select: none; user-select: none; }   /* the heading's copy for screen readers: selecting and copying take the words once */
 /* the way through: seven chapters, the current one marked; a hint until the visitor takes the first step */
 .steps { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; padding-block: 18px 24px; border-top: 1px solid var(--line); font-size: .92rem; }
 .steps a { display: inline-flex; gap: 8px; align-items: baseline; text-decoration: none; color: var(--muted); padding-block: 4px; position: relative; transition: color .25s; }
@@ -688,7 +689,7 @@ header a, .copy { position: relative; }
   let spots = [];
   const measure = () => { spots = steps.map(a => [a.offsetLeft, a.offsetLeft + a.offsetWidth, a.offsetTop + a.offsetHeight + 2]); redraw(); };
 
-  let shown = -1, queued = false, litKey = "";
+  let shown = -1, queued = false, litKey = "", folded = false;
   function apply(p) {
     if (failed) return;                                                // the film failed as it started: the plain page stays as it is
     const g = SEGS.find(x => p <= x.t0 + x.L + 1e-9) || SEGS[SEGS.length - 1], { from, into } = g, local = (p - g.t0) / g.L;
@@ -736,9 +737,12 @@ header a, .copy { position: relative; }
     }
     const here = clamp(Math.round(p), 0, LAST);
     if (here !== shown) { shown = here; setChapter(here); svg.setAttribute("aria-label", "The Septagon mark, folded into " + STOP[here].label); }
-    // the envelope folds away under focus: focus goes to the heading of the chapter the film rests on, not to the page
-    if (!atMail && document.activeElement === mailLink) { refocus = true; mailLink.blur(); }
+    // the envelope folds away under focus: focus goes to the heading of the chapter the film rests on, not to the page;
+    // if the film comes back to the envelope first (a peek, a nudge that settles back), focus goes back to it
+    if (!atMail && document.activeElement === mailLink) { refocus = true; folded = true; mailLink.blur(); }
     svg.classList.toggle("mail", atMail);
+    if (here !== LAST) folded = false;
+    else if (atMail && folded) { folded = false; if (onPage()) { refocus = false; mailLink.focus({ preventScroll: true }); } }
   }
   const state = { p: 0 }, intro = { v: 0 };
   document.documentElement.classList.add("film");
@@ -923,24 +927,30 @@ header a, .copy { position: relative; }
   addEventListener("touchcancel", () => { if (drag) abandon(); }, { passive: true });
 
   // keys, the chapter links, and clicks on the figure glide through the same film, stepping from where it is heading
+  let stepKey = null;                                                 // the key that last turned the page, until it is let go
+  addEventListener("keyup", e => { if (e.code === stepKey) stepKey = null; });
   addEventListener("keydown", e => {
     if (e.altKey || e.ctrlKey || e.metaKey || zoomed()) return;          // zoomed in, the keys pan the page
     const key = e.key, back = e.shiftKey && key === " ";               // Shift+Space goes back, as in every browser
-    if (e.shiftKey && !back) return;                                    // Shift and an arrow extends a selection
+    if (e.shiftKey && key.startsWith("Arrow")) return;                  // Shift and an arrow extends a selection
     if (/^(INPUT|TEXTAREA|BUTTON|A)$/.test(document.activeElement.tagName) && (key === " " || key === "Enter")) return;
     const dir = back || ["ArrowUp", "ArrowLeft", "PageUp"].includes(key) ? -1 : ["ArrowDown", "ArrowRight", "PageDown", " "].includes(key) ? 1 : 0;
+    if (!dir && key !== "Home" && key !== "End") return;
+    if (e.repeat && e.code === stepKey) return e.preventDefault();      // a held key turns the page once, then holds still
+    // the film at rest on the chapter shown, or coming back to it (a peek, a nudge settling back): its text is there to read
+    const still = !busy() || (Math.round(target) === shown && Math.abs(state.p - shown) < 0.1), c = chapters[shown];
     // up and down read a chapter taller than its place first, as the wheel does (an arrow a line, a page key or Space a
     // screen); across always turns the page
-    const c = chapters[shown];
-    if (dir && !/^Arrow(Left|Right)$/.test(key) && !busy() && textScrolls(c, dir)) {
+    if (dir && !/^Arrow(Left|Right)$/.test(key) && still && textScrolls(c, dir)) {
       e.preventDefault(); c.scrollBy({ top: dir * (key.startsWith("Arrow") ? 40 : Math.max(40, c.clientHeight - 48)), behavior: reduce ? "auto" : "smooth" });
       return;
     }
     if (e.repeat) return;                                               // a held key steps once
-    const here = busy() ? Math.round(target) : Math.round(state.p);
-    if (dir) { e.preventDefault(); goChapter(here + dir); }
-    else if (key === "Home") { e.preventDefault(); goChapter(0); }
-    else if (key === "End") { e.preventDefault(); goChapter(LAST); }
+    e.preventDefault();
+    const here = busy() ? Math.round(target) : Math.round(state.p), next = dir ? clamp(here + dir, 0, LAST) : key === "Home" ? 0 : LAST;
+    // already on the first or last chapter: Home and End take its text to its top or its end; nothing glides
+    if (next === shown && still) { if (!dir) c.scrollTo({ top: next ? c.scrollHeight : 0, behavior: reduce ? "auto" : "smooth" }); return; }
+    stepKey = e.code; goChapter(next);
   });
   document.addEventListener("click", e => {
     const a = e.target.closest("[data-go]");

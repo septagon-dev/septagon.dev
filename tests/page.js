@@ -80,6 +80,14 @@ suite("page", async ({ br, base, ok, group }) => {
       const snap = await h.ariaSnapshot(), label = await h.getAttribute("aria-label");
       if (!snap.includes(`heading "${text}"`) || label !== null) bad.push(`${id}: ${snap.split("\n")[0]}${label !== null ? " (aria-label)" : ""}`);
     }
+    // its copy for screen readers is never copied: dragging from a heading into its text, or Ctrl+A, takes the heading once
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"]); await open(page, base + "/#studio");
+    const hb = await page.locator("#t-studio").boundingBox(), lb = await page.locator("#studio .lede").boundingBox();
+    await page.mouse.move(hb.x + 2, hb.y + 10); await page.mouse.down(); await page.mouse.move(lb.x + 60, lb.y + 10, { steps: 8 }); await page.mouse.up();
+    await page.keyboard.press("Control+C"); await page.waitForTimeout(200); const drag = await page.evaluate(() => navigator.clipboard.readText());
+    await page.keyboard.press("Control+A"); await page.keyboard.press("Control+C"); await page.waitForTimeout(200); const all = await page.evaluate(() => navigator.clipboard.readText());
+    const times = t => t.split("built to last").length - 1;
+    ok("a heading copies once: dragged into its text, and with Ctrl+A", times(drag) === 1 && times(all) === 1, `drag ×${times(drag)}, Ctrl+A ×${times(all)}`);
     ok("every heading is named by its own text, without aria-label", bad.length === 0, bad.join("; ") || "7 headings"); await ctx.close();
   });
   await group("focus", async () => {
@@ -113,6 +121,15 @@ suite("page", async ({ br, base, ok, group }) => {
       const f = await page.evaluate(() => ({ on: document.querySelector(".chapter.on").id, focus: document.activeElement.id || document.activeElement.tagName }));
       ok(`focus on the envelope, then ArrowUp${reduced ? " (reduced motion)" : ""}: focus on AI's heading, not the page`, was && f.on === "ai" && f.focus === "t-ai", JSON.stringify(f)); await ctx.close();
     }
+    { // focus on the envelope, then the pointer on a chapter name (the film peeks, and the envelope folds) and off it: focus
+      // comes back to the envelope with the film
+      const ctx = await br.newContext(desktop(1280, 800)), page = await ctx.newPage(); await open(page, base + "/#contact");
+      await page.focus("a.t-mail"); await page.locator('.steps a[data-go="5"]').hover(); await page.waitForTimeout(500);
+      const mid = await page.evaluate(() => document.activeElement === document.body ? "page" : document.activeElement.getAttribute("class"));
+      await page.mouse.move(640, 130); await page.waitForTimeout(1200);
+      const f = await page.evaluate(() => ({ on: document.querySelector(".chapter.on").id, focus: document.activeElement === document.body ? "page" : document.activeElement.getAttribute("class") || document.activeElement.id }));
+      ok("focus on the envelope, a peek at AI and back: focus back on the envelope", f.on === "contact" && f.focus === "t-mail", JSON.stringify({ during: mid, ...f })); await ctx.close();
+    }
     { // a control at the chapter's edge shows its whole focus ring (2 px, 4 px out): the chapter, which clips, leaves room
       const ctx = await br.newContext(desktop(1280, 800)), page = await ctx.newPage(); await open(page, base + "/");
       const r = await page.evaluate(() => { const c = document.querySelector("#home").getBoundingClientRect(), b = document.querySelector("#home .button").getBoundingClientRect(); return { room: Math.round(b.left - c.left) }; });
@@ -126,7 +143,7 @@ suite("page", async ({ br, base, ok, group }) => {
       ok("tap Contact, then Copy as it arrives: focus stays on Copy", f.on === "contact" && f.focus === "copy", JSON.stringify(f)); await ctx.close(); }
   });
   await group("told", async () => { // a chapter reached without a link is said, politely; one reached by a link moves focus instead
-    const said = page => page.evaluate(() => document.getElementById("said").textContent);
+    const said = page => page.evaluate(() => document.getElementById("said")?.textContent ?? "(no region)");
     const ctx = await br.newContext(desktop(1280, 800)), page = await ctx.newPage(); const got = {};
     await open(page, base + "/"); await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press("ArrowDown"); await settled(page, "studio"); got.key = await said(page);
     await page.locator("#origami").click(); await settled(page, "platformkit"); got.figure = await said(page);
@@ -144,10 +161,11 @@ suite("page", async ({ br, base, ok, group }) => {
     for (const reduced of [false, true]) {
       const ctx = await br.newContext(desktop(1280, 800, reduced ? { reducedMotion: "reduce" } : {})); await bigText(ctx, 200); const page = await ctx.newPage();
       await open(page, base + "/#studio"); await page.focus("#t-studio");
-      const at = async () => [await shown(page), Math.round(await page.evaluate(() => document.querySelector("#studio").scrollTop))], r = {};
-      await page.keyboard.press("ArrowDown"); await page.waitForTimeout(700); r.down = await at();
-      await page.keyboard.press("ArrowUp"); await page.waitForTimeout(700); r.up = await at();
-      await page.keyboard.press("Space"); await page.waitForTimeout(700); r.space = await at();
+      const top = () => page.evaluate(() => Math.round(document.querySelector("#studio").scrollTop));
+      const at = async () => { let a = -1; for (let b = await top(); b !== a; b = await top()) { a = b; await page.waitForTimeout(200); } return [await shown(page), a]; }, r = {};   // once the scroll stops
+      await page.keyboard.press("ArrowDown"); r.down = await at();
+      await page.keyboard.press("ArrowUp"); r.up = await at();
+      await page.keyboard.press("Space"); r.space = await at();
       await page.keyboard.press("PageDown"); await page.waitForTimeout(2500); r.pageDown = await at();
       const good = r.down[0] === "studio" && r.down[1] > 0 && r.up[0] === "studio" && r.up[1] === 0 && r.space[0] === "studio" && r.space[1] > r.down[1] && r.pageDown[0] === "platformkit";
       ok(`text at 200%${reduced ? ", reduced motion" : ""}: ↓ and ↑ scroll the text, Space reads on, at its end Page Down turns the page`, good, JSON.stringify(r)); await ctx.close();
@@ -156,7 +174,34 @@ suite("page", async ({ br, base, ok, group }) => {
       const ctx = await br.newContext(desktop(1280, 800)), page = await ctx.newPage(); await open(page, base + "/#studio"); await page.focus("#t-studio");
       await page.keyboard.press("Shift+ArrowDown"); await page.waitForTimeout(1500); const a = await shown(page);
       await page.keyboard.press("Shift+Space"); await page.waitForTimeout(2500); const b = await shown(page);
-      ok("Shift+ArrowDown stays; Shift+Space goes back", a === "studio" && b === "home", `${a}, then ${b}`); await ctx.close();
+      await page.keyboard.press("Shift+PageDown"); await page.waitForTimeout(2500); const c = await shown(page);
+      ok("Shift+ArrowDown stays; Shift+Space goes back; Shift+PageDown goes on", a === "studio" && b === "home" && c === "studio", `${a}, then ${b}, then ${c}`); await ctx.close();
+    }
+    { // the last chapter, text at 200%: End takes the text to its end; ↓ there moves nothing, and ↑ at once scrolls back up
+      // (a key that moves nothing starts no glide, so the next key is not taken as mid-glide); Home on the first chapter
+      // takes its text back to the top
+      const ctx = await br.newContext(desktop(1280, 800)); await bigText(ctx, 200); const page = await ctx.newPage();
+      const top = id => page.evaluate(i => Math.round(document.getElementById(i).scrollTop), id);
+      const rest = async id => { let a = -1; for (let b = await top(id); b !== a; b = await top(id)) { a = b; await page.waitForTimeout(200); } return a; };
+      await open(page, base + "/#contact"); await page.focus("#t-contact");
+      await page.keyboard.press("End"); const end = await rest("contact");
+      await page.keyboard.press("ArrowDown"); await page.waitForTimeout(60); await page.keyboard.press("ArrowUp"); await page.waitForTimeout(1500);
+      const after = [await shown(page), await rest("contact")];
+      await open(page, base + "/"); await page.focus("#t-home"); await page.keyboard.press("PageDown"); const down = await rest("home");
+      await page.keyboard.press("Home"); await page.waitForTimeout(300); const home = [await shown(page), await rest("home")];
+      ok("text at 200%: End reads to the end of the last chapter, ↓ then ↑ at once scrolls back; Home on the first goes to its top",
+        end > 0 && after[0] === "contact" && after[1] < end && down > 0 && home[0] === "home" && home[1] === 0, JSON.stringify({ end, after, down, home })); await ctx.close();
+    }
+    { // a held key: ↓ on a chapter that fits turns the page once; its repeats leave the next chapter's text where it starts
+      const ctx = await br.newContext(desktop(1280, 800)); await bigText(ctx, 200); const page = await ctx.newPage(); const cdp = await ctx.newCDPSession(page);
+      await open(page, base + "/#mobile");
+      const fits = await page.evaluate(() => { const c = document.getElementById("mobile"), n = document.getElementById("infrastructure"); return [c.scrollHeight - c.clientHeight <= 2, n.scrollHeight - n.clientHeight > 20]; });
+      const k = { key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 };
+      await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...k });
+      for (let i = 0; i < 50; i++) { await page.waitForTimeout(50); await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", autoRepeat: true, ...k }); }
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...k }); await page.waitForTimeout(800);
+      const r = await page.evaluate(() => [document.querySelector(".chapter.on").id, Math.round(document.getElementById("infrastructure").scrollTop)]);
+      ok("text at 200%, ↓ held for 2.5 s on Mobile: one chapter on, Infrastructure's text at its top", fits[0] && fits[1] && r[0] === "infrastructure" && r[1] === 0, JSON.stringify({ mobileFits: fits[0], nextTall: fits[1], on: r[0], scrollTop: r[1] })); await ctx.close();
     }
     { // pinch-zoomed in (the visual viewport scaled): the wheel and the keys pan the page, not the film
       const ctx = await br.newContext(desktop(1280, 800)); await ctx.addInitScript(() => Object.defineProperty(VisualViewport.prototype, "scale", { get: () => 2 }));
