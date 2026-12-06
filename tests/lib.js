@@ -29,7 +29,8 @@ function args(argv = process.argv.slice(2)) {
 }
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
-  ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg", ".txt": "text/plain; charset=utf-8" };
+  ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg", ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml" };
 
 // Serves the repository on 127.0.0.1, on a free port. With a git ref, index.html is that ref's; the rest (fonts, GSAP)
 // is the working tree's.

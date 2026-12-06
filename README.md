@@ -13,13 +13,23 @@ The Septagon studio's site, served by GitHub Pages at [septagon.dev](https://sep
 - **Without motion:** with `prefers-reduced-motion`, the chapters change without animation. Without JavaScript, or if
   the script fails, the page shows the logo still and the chapters as plain text.
 - **How it is served:** GitHub Pages from `main`, at the root. `CNAME` names the custom domain, and `.nojekyll` tells
-  Pages to serve the files as they are. `404.html` is the not-found page and `og.jpg` the link preview.
+  Pages to serve the files as they are. `404.html` is the not-found page, `og.jpg` the link preview, and `robots.txt`
+  and `sitemap.xml` are for crawlers.
 - **DNS:** septagon.dev is in Cloudflare; the bare domain and `www` point at GitHub Pages.
 - **Nothing third-party:** the font (Instrument Sans, SIL Open Font License 1.1, `fonts/OFL.txt`) and GSAP
   (`vendor/gsap/`, GreenSock's standard "no charge" licence) are served from this site, so a visitor's browser
   contacts no other server.
 - **Contact:** the envelope and the "Write to us" buttons open an email to the studio's address, which Cloudflare
   Email Routing delivers.
+- **Search engines and AI answers:**
+  - Every chapter's text is in the HTML, so crawlers that run no script read all of it.
+  - A JSON-LD block in the head says which Septagon this is, since the name is shared. It gives the address, email,
+    logo, profiles, the founder with their CV (joao.septagon.dev), and where the studio works (COMUM Cowork, Aveiro).
+    The page doesn't show it.
+  - `robots.txt` lets every crawler in, AI ones included, and names `sitemap.xml`.
+  - Google says its AI answers need nothing more
+    ([its guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide)), so there is no
+    `llms.txt`.
 
 ## Changing the page
 
@@ -61,7 +71,8 @@ node tests/page.js focus --ref 1eda31c    # against another version: a fix's tes
   - `forced`: Windows high contrast still marks the current chapter;
   - `scroll`: the fade and the wheel;
   - `targets`, `hover` and `hint`: tap targets, hover after a tap, the swipe hint;
-  - `loading`: layout shift on a slow phone.
+  - `loading`: layout shift on a slow phone;
+  - `seo`: the studio's data for search engines, the site's name, `robots.txt` and `sitemap.xml`.
 - `visual.js`: desktop, every chapter, compared pixel by pixel with a git ref (`--against`, default `origin/main`).
   It is for changes meant only for phones.
 

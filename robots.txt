@@ -1,0 +1,5 @@
+# Every crawler is welcome: search engines, AI search and AI training alike. Only the page's tests are left out.
+User-agent: *
+Disallow: /tests/
+
+Sitemap: https://septagon.dev/sitemap.xml

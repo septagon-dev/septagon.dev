@@ -1,7 +1,7 @@
 // The page around the film: failures that degrade, focus, copying, the text's scrolling, targets for a finger, hover,
 // the hint, loading; and for visitors who don't swipe or don't see the page: headings' names, keys, what a screen reader
-// is told, large text, forced colours. Groups: failures ai names focus told keys wide forced copy scroll targets hover
-// hint loading.
+// is told, large text, forced colours; and what search engines read. Groups: failures ai names focus told keys wide
+// forced copy scroll targets hover hint loading seo.
 // Run: node tests/page.js [group ...] [--ref <git ref>] [--url <base>]
 "use strict";
 const { suite, phone, desktop, bigText, finger, slowDrag, shown, settled, go, open } = require("./lib");
@@ -371,5 +371,31 @@ suite("page", async ({ br, base, ok, group }) => {
     await page.goto(base + "/", { waitUntil: "load", timeout: 60000 }); await page.waitForTimeout(5000);
     const shifts = await page.evaluate(() => window.__shifts), total = shifts.reduce((s, v) => s + v, 0);
     ok("loading on a slow phone: layout shift under 0.05", total < 0.05, `total ${total.toFixed(3)} ${JSON.stringify(shifts)}`); await ctx.close();
+  });
+  await group("seo", async () => { // what search engines and AI answers read: which Septagon this is, the site's name, the sitemap
+    const ctx = await br.newContext(desktop(1280, 800)), page = await ctx.newPage(); await page.goto(base + "/", { waitUntil: "load" });
+    const d = await page.evaluate(() => {
+      const graph = [...document.querySelectorAll('script[type="application/ld+json"]')].flatMap(s => { const j = JSON.parse(s.textContent); return j["@graph"] || [j]; });
+      return { org: graph.find(x => x["@type"] === "Organization"), site: graph.find(x => x["@type"] === "WebSite"),
+        siteName: document.querySelector('meta[property="og:site_name"]')?.content, canonical: document.querySelector('link[rel="canonical"]').href,
+        mail: document.getElementById("mail").href.replace(/^mailto:|\?.*$/g, "") };
+    });
+    const o = d.org || {};
+    ok("the studio's data: Septagon at its address, with its email, founder and CV, place (COMUM Cowork, Aveiro) and profiles", o.name === "Septagon" && o.url === d.canonical && o.email === d.mail
+      && o.founder?.name === "João Rufino" && o.founder?.url === "https://joao.septagon.dev" && o.address?.addressLocality === "Aveiro" && o.address?.addressCountry === "PT"
+      && o.location?.name === "COMUM Cowork" && o.location?.url === "https://comumcowork.com/" && o.location?.address?.addressLocality === "Aveiro"
+      && ["https://github.com/septagon-oss", "https://www.linkedin.com/company/septagondev"].every(u => (o.sameAs || []).includes(u)), JSON.stringify(o).slice(0, 240));
+    // the logo is served here, a PNG at least 112 px square (Google's minimum for a logo)
+    const logo = o.logo ? await fetch(base + new URL(o.logo).pathname) : null, buf = logo?.ok ? Buffer.from(await logo.arrayBuffer()) : null;
+    const size = buf && buf.toString("ascii", 1, 4) === "PNG" ? [buf.readUInt32BE(16), buf.readUInt32BE(20)] : null;
+    ok("the studio's logo: served, a PNG of at least 112 px", !!size && size[0] >= 112 && size[1] >= 112, JSON.stringify({ logo: o.logo || null, size }));
+    ok("the site's name: Septagon, in its data and its link preview", d.site?.name === "Septagon" && d.siteName === "Septagon" && d.site?.url === d.canonical,
+      JSON.stringify({ site: d.site?.name, url: d.site?.url, siteName: d.siteName }));
+    // robots.txt lets every crawler in and names the sitemap; the sitemap lists the canonical address alone
+    const robots = await fetch(base + "/robots.txt"), rt = robots.ok ? await robots.text() : "";
+    ok("robots.txt: every crawler welcome, the sitemap named", robots.ok && /^Sitemap: https:\/\/septagon\.dev\/sitemap\.xml$/m.test(rt) && !/^Disallow:\s*\/\s*$/m.test(rt), `status ${robots.status}`);
+    const map = await fetch(base + "/sitemap.xml"), mt = map.ok ? await map.text() : "", locs = [...mt.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+    ok("sitemap.xml: the canonical address", map.ok && locs.length === 1 && locs[0] === d.canonical, JSON.stringify({ status: map.status, locs }));
+    await ctx.close();
   });
 });
